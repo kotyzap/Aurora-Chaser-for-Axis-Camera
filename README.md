@@ -8,7 +8,7 @@ out which part of the sky is actually worth photographing from your camera's
 position, and turns the lens there — then checks the sun, the cloud and the moon,
 and stands down when the answer is no.
 
-📄 **[Full documentation and screenshots →](https://paolocortezcz.github.io/Aurora-Chaser-for-Axis-Camera/)**
+📄 **[Full documentation and screenshots →](https://kotyzap.github.io/Aurora-Chaser-for-Axis-Camera/)**
 
 ![Aurora Chaser map view](docs/img/ui-dark-oval.png)
 
