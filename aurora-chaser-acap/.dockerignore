@@ -1,0 +1,12 @@
+# Compiled output is rebuilt inside the container — never copy a host dist/ in,
+# or a stale .js from a deleted source file can survive into the .eap.
+app/dist/
+app/node_modules/
+app/bin/
+build-arm64/
+build-armhf/
+*.eap
+*.tar.gz
+.git/
+.DS_Store
+**/.DS_Store

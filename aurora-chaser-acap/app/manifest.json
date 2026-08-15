@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "2.0",
+  "acapPackageConf": {
+    "setup": {
+      "appName": "aurora_chaser",
+      "friendlyName": "Aurora Chaser",
+      "vendor": "kotyza@gmail.com",
+      "vendorId": "19f191bb41",
+      "version": "1.1.1",
+      "architecture": "aarch64",
+      "runMode": "respawn",
+      "compatibleOsVersions": [
+        {
+          "min": "12.10",
+          "max": "13"
+        }
+      ]
+    },
+    "configuration": {
+      "settingPage": "index.html",
+      "reverseProxy": [
+        {
+          "apiPath": "status.cgi",
+          "target": "http://localhost:32812/status.cgi",
+          "access": "admin"
+        },
+        {
+          "apiPath": "settings.cgi",
+          "target": "http://localhost:32812/settings.cgi",
+          "access": "admin"
+        },
+        {
+          "apiPath": "presets.cgi",
+          "target": "http://localhost:32812/presets.cgi",
+          "access": "admin"
+        },
+        {
+          "apiPath": "ptzpos.cgi",
+          "target": "http://localhost:32812/ptzpos.cgi",
+          "access": "admin"
+        },
+        {
+          "apiPath": "manual.cgi",
+          "target": "http://localhost:32812/manual.cgi",
+          "access": "admin"
+        },
+        {
+          "apiPath": "playlists.cgi",
+          "target": "http://localhost:32812/playlists.cgi",
+          "access": "admin"
+        },
+        {
+          "apiPath": "refresh.cgi",
+          "target": "http://localhost:32812/refresh.cgi",
+          "access": "admin"
+        },
+        {
+          "apiPath": "ovation.cgi",
+          "target": "http://localhost:32812/ovation.cgi",
+          "access": "admin"
+        }
+      ]
+    }
+  }
+}

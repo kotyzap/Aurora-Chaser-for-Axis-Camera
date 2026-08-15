@@ -1,0 +1,18 @@
+{
+  "name": "aurora-chaser-acap",
+  "version": "1.1.1",
+  "description": "Points an Axis PTZ camera at the brightest visible aurora using the NOAA SWPC OVATION nowcast, gated on darkness, cloud cover and moonlight. Standalone ACAP for AXIS OS 11/12.",
+  "main": "dist/bootstrap.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "dev": "node dist/bootstrap.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "typescript": "5.9"
+  }
+}

@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Aurora Chaser is a standalone ACAP for AXIS OS 12 that aims an Axis PTZ camera at the brightest visible aurora — using the NOAA SWPC OVATION nowcast, gated on darkness, cloud and moonlight." />
+<meta name="author" content="Pavel Kotyza" />
+<meta name="theme-color" content="#050a14" />
+<link rel="canonical" href="https://paolocortezcz.github.io/Aurora-Chaser-for-Axis-Camera/" />
+
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Aurora Chaser — an Axis camera that knows where to look" />
+<meta property="og:description" content="Reads the NOAA space-weather nowcast, works out which part of the sky is worth photographing from your camera, and turns the lens there. Then checks the sun, cloud and moon — and stands down when the answer is no." />
+<meta property="og:image" content="img/ui-dark-oval.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Aurora Chaser — an Axis camera that knows where to look" />
+<meta name="twitter:description" content="Standalone ACAP for AXIS OS 12. Live OVATION oval on the map, four-gate scoring, red-aurora support for mid latitudes." />
+<meta name="twitter:image" content="img/ui-dark-oval.png" />
+
+<!-- Inline SVG favicon: no extra request, and it renders crisply at every size. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050a14'/%3E%3Cpath d='M6 40c10-6 16 4 26-2s16 2 26-4' stroke='%2334d399' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M6 52c10-6 16 4 26-2s16 2 26-4' stroke='%23f87171' stroke-width='4' fill='none' stroke-linecap='round' opacity='.75'/%3E%3C/svg%3E" />
+<title>Aurora Chaser — an Axis camera that knows where to look</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --panel:#ffffff; --panel-2:#f1f5f9; --ink:#0f172a; --muted:#5b6b7f;
+    --line:#e3e9f0; --border:#dbe3ec;
+    --green:#0f9d63; --green-soft:#e7f7f0; --red:#d63b3b; --red-soft:#fdeceb;
+    --accent:#2563eb; --accent-soft:#eaf1ff; --warn:#b45309;
+    --shadow:0 1px 2px rgba(15,23,42,.05),0 6px 22px rgba(15,23,42,.06);
+    --radius:16px;
+  }
+  [data-theme="dark"]{
+    --bg:#080d16; --panel:#111a27; --panel-2:#182130; --ink:#e8eef6; --muted:#9bacc0;
+    --line:#222f3f; --border:#263446;
+    --green:#34d399; --green-soft:#0d2f24; --red:#f87171; --red-soft:#331617;
+    --accent:#6ea8ff; --accent-soft:#132844; --warn:#facc15;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-font-smoothing:antialiased}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px 90px}
+  h2{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);
+    margin:0 0 6px}
+  h3{font-size:25px;font-weight:700;letter-spacing:-.02em;margin:0 0 16px;line-height:1.25}
+  h4{font-size:16px;font-weight:700;margin:0 0 8px}
+  p{margin:0 0 14px}
+  section{padding:52px 0;border-top:1px solid var(--line)}
+  section:first-of-type{border-top:0}
+  .lede{font-size:17px;color:var(--muted);max-width:62ch}
+  code{background:var(--panel-2);padding:2px 6px;border-radius:5px;
+    font:12.5px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+  a{color:var(--accent)}
+
+  /* ---------- hero: always night, whatever the theme ---------- */
+  .hero{position:relative;overflow:hidden;background:#050a14;color:#eef4ff;
+    border-bottom:1px solid #0d1726}
+  .hero .veil{position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(120% 78% at 18% 0%, rgba(16,185,129,.42), transparent 58%),
+      radial-gradient(96% 62% at 78% 4%, rgba(59,130,246,.30), transparent 60%),
+      radial-gradient(80% 52% at 52% -6%, rgba(239,68,68,.20), transparent 62%);}
+  .hero .curtain{position:absolute;inset:0;opacity:.5;pointer-events:none}
+  .hero .inner{position:relative;max-width:1080px;margin:0 auto;padding:64px 24px 60px}
+  .kicker{display:inline-flex;align-items:center;gap:9px;font-size:11.5px;font-weight:700;
+    letter-spacing:.13em;text-transform:uppercase;color:#8ff0c4;
+    background:rgba(16,185,129,.13);border:1px solid rgba(16,185,129,.32);
+    padding:6px 13px;border-radius:999px;margin-bottom:22px}
+  .hero h1{font-size:46px;line-height:1.08;letter-spacing:-.035em;margin:0 0 18px;font-weight:800;max-width:17ch}
+  .hero h1 .g{color:#5ee7a8}
+  .hero p{font-size:18.5px;color:#c3d3e8;max-width:60ch;margin:0 0 30px}
+  .hero .facts{display:flex;flex-wrap:wrap;gap:34px;margin-top:6px}
+  .fact .n{font-size:27px;font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.1}
+  .fact .l{font-size:11.5px;color:#8aa0bb;text-transform:uppercase;letter-spacing:.09em;margin-top:3px}
+  .themebtn{position:absolute;top:18px;right:24px;z-index:3;border:1px solid rgba(255,255,255,.24);
+    background:rgba(255,255,255,.09);color:#eef4ff;border-radius:999px;padding:7px 15px;
+    font-size:12.5px;font-weight:600;cursor:pointer;backdrop-filter:blur(6px)}
+  .themebtn:hover{background:rgba(255,255,255,.17)}
+
+  /* ---------- generic blocks ---------- */
+  .grid{display:grid;gap:16px}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:880px){.g3,.g2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:22px;box-shadow:var(--shadow)}
+  .card .ico{font-size:21px;margin-bottom:10px;display:block}
+  .card p{font-size:14px;color:var(--muted);margin:0}
+  .card p + p{margin-top:10px}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0 4px}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);
+    padding:9px 12px;border-bottom:1px solid var(--border);font-weight:700;white-space:nowrap}
+  td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  tbody tr:last-child td{border-bottom:0}
+  .tbl{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    overflow:hidden;box-shadow:var(--shadow)}
+  .tbl.scroll{overflow-x:auto}
+  .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;
+    letter-spacing:.03em}
+  .pill.green{background:var(--green-soft);color:var(--green)}
+  .pill.red{background:var(--red-soft);color:var(--red)}
+
+  .formula{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:24px;text-align:center;box-shadow:var(--shadow);margin:4px 0 22px}
+  .formula .eq{font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;flex-wrap:wrap;
+    align-items:center;justify-content:center;gap:11px}
+  .formula .t{padding:6px 13px;border-radius:9px;background:var(--panel-2);border:1px solid var(--border)}
+  .formula .x{color:var(--muted);font-weight:400;font-size:16px}
+  .formula .note{font-size:13px;color:var(--muted);margin-top:14px;max-width:66ch;
+    margin-left:auto;margin-right:auto}
+
+  .callout{border-left:3px solid var(--accent);background:var(--accent-soft);
+    border-radius:0 12px 12px 0;padding:16px 18px;font-size:14px;margin:18px 0}
+  .callout.g{border-left-color:var(--green);background:var(--green-soft)}
+  .callout.r{border-left-color:var(--red);background:var(--red-soft)}
+  .callout b{font-weight:700}
+
+  .chartbox{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:18px 12px 10px;box-shadow:var(--shadow);overflow-x:auto}
+  .legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);
+    padding:2px 10px 8px}
+  .legend i{display:inline-block;width:22px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
+
+  ol.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:12px}
+  ol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--border);
+    border-radius:12px;padding:15px 18px 15px 54px;position:relative;font-size:14px;box-shadow:var(--shadow)}
+  ol.steps li::before{content:counter(s);position:absolute;left:17px;top:14px;width:23px;height:23px;
+    border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+
+  footer{border-top:1px solid var(--line);padding:30px 0 0;font-size:12.5px;color:var(--muted)}
+  .split{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:26px}
+  .split .tag{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--muted);background:var(--panel-2);border:1px solid var(--border);
+    padding:4px 10px;border-radius:999px}
+
+  /* ---------- top nav ---------- */
+  .nav{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--panel) 88%,transparent);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+  .nav .in{max-width:1080px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;gap:14px}
+  .nav .brand{font-weight:800;letter-spacing:-.01em;font-size:15px;display:flex;align-items:center;gap:9px}
+  .nav .brand .m{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#0f9d63,#0b7cd6);
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px}
+  .nav .sp{flex:1}
+  .nav a.btn,.nav button.btn{font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:9px;
+    border:1px solid var(--border);background:var(--panel);color:var(--ink);text-decoration:none;cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px}
+  .nav a.btn:hover,.nav button.btn:hover{border-color:var(--accent);color:var(--accent)}
+  .nav a.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .nav a.btn.primary:hover{opacity:.9;color:#fff}
+  @media(max-width:700px){.nav .hideSm{display:none}}
+
+  /* ---------- screenshot gallery ---------- */
+  .shotwrap{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);overflow:hidden}
+  .shotbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:13px 16px;
+    border-bottom:1px solid var(--line);background:var(--panel-2)}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--panel)}
+  .seg button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;
+    padding:7px 13px;cursor:pointer;transition:.12s}
+  .seg button+button{border-left:1px solid var(--border)}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  .shotbar .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+  .shotbar .sp{flex:1}
+  .shot{display:block;width:100%;height:auto;background:#0a0f18}
+  .shotcap{padding:11px 16px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+  .toggle{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);
+    font-weight:600;cursor:pointer;user-select:none}
+  .toggle input{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+
+  .feat{display:grid;grid-template-columns:22px 1fr;gap:11px;align-items:start;margin:11px 0;font-size:14px}
+  .feat .k{color:var(--green);font-weight:800;line-height:1.5}
+  .cta{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:26px;box-shadow:var(--shadow);text-align:center}
+  .cta .row{display:flex;gap:11px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .cta a{font-size:14px;font-weight:600;padding:11px 20px;border-radius:10px;text-decoration:none;
+    border:1px solid var(--border);color:var(--ink);background:var(--panel-2)}
+  .cta a.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  /* The nav is sticky, so an anchor jump would otherwise park the heading
+     underneath it. Reserve its height on every jump target. */
+  section, .split[id]{scroll-margin-top:70px}
+  html{scroll-behavior:smooth}
+
+  /* ---------- Night: red-light mode, matching the app -------------------
+     Dark adaptation takes about twenty minutes to build and roughly a second of
+     white screen to destroy, which is why the app has this mode at all. The
+     page carries it too, so someone reading the docs at 2 a.m. beside a camera
+     is not the one person the product fails.
+
+     Green and red have to stay distinguishable after the shift, so --green
+     becomes amber rather than a second red: amber against red is close to the
+     widest separation still available inside the long-wavelength band. Where
+     the distinction carries real meaning, shape or dash pattern backs it up. */
+  [data-theme="night"]{
+    --bg:#0a0000; --panel:#150404; --panel-2:#1e0707; --ink:#ff9d88; --muted:#ab5a4e;
+    --line:#2a0d0b; --border:#3d1512;
+    --green:#ffab5e; --green-soft:#2a1405; --red:#ff5347; --red-soft:#330d09;
+    --accent:#ff6a4f; --accent-soft:#2a0a06; --warn:#ffc06e;
+    --shadow:0 1px 2px rgba(0,0,0,.6),0 8px 26px rgba(0,0,0,.7);
+  }
+  /* The hero is always night-sky, but its painted aurora is green by default.
+     Filtering the whole painted layer beats restating every gradient stop. */
+  [data-theme="night"] .hero{background:#0a0000;border-bottom-color:#2a0d0b}
+  [data-theme="night"] .hero .veil,
+  [data-theme="night"] .hero .curtain{
+    filter:grayscale(1) sepia(1) hue-rotate(-32deg) saturate(4.2) brightness(.85)}
+  [data-theme="night"] .hero h1{color:#ffd9cc}
+  [data-theme="night"] .hero h1 .g{color:#ffab5e}
+  [data-theme="night"] .hero p{color:#d9a396}
+  [data-theme="night"] .kicker{color:#ffb59a;background:rgba(255,106,79,.13);
+    border-color:rgba(255,106,79,.34)}
+  [data-theme="night"] .fact .n{color:#ffe3d9}
+  [data-theme="night"] .fact .l{color:#ab5a4e}
+  [data-theme="night"] .themebtn{border-color:rgba(255,150,120,.3);
+    background:rgba(255,106,79,.14);color:#ffd0c2}
+  [data-theme="night"] .nav .brand .m{background:linear-gradient(135deg,#ff6a4f,#8c1d13)}
+  [data-theme="night"] ol.steps li::before{color:#1a0503}
+  [data-theme="night"] .cta a.primary,
+  [data-theme="night"] .nav a.btn.primary{color:#1a0503}
+  [data-theme="night"] .seg button[aria-pressed="true"]{color:#1a0503}
+  /* Emoji render in their own colours regardless of theme — a yellow sun in a
+     red-light interface is a small light leak, so shift the glyphs only, not
+     the button chrome underneath them. */
+  [data-theme="night"] .e{filter:grayscale(1) sepia(1) hue-rotate(-32deg) saturate(4) brightness(.9)}
+
+  /* Screenshots are deliberately NOT filtered. They are evidence of what the
+     product looks like, and hue-shifting them would misrepresent it. The
+     gallery follows the page theme instead (see the script at the end), so
+     choosing Night here shows the app's own Night capture rather than a white
+     one — the honest fix for the same problem. */
+
+  /* ---------- hero theme picker: all three modes visible ---------- */
+  .themeseg{position:absolute;top:18px;right:24px;z-index:3;display:inline-flex;
+    border:1px solid rgba(255,255,255,.22);border-radius:999px;overflow:hidden;
+    background:rgba(255,255,255,.08);backdrop-filter:blur(6px)}
+  .themeseg button{border:0;background:transparent;color:#cfe0f5;font-size:12.5px;
+    font-weight:600;padding:7px 14px;cursor:pointer;display:inline-flex;align-items:center;
+    gap:6px;transition:.12s;font-family:inherit;line-height:1.4}
+  .themeseg button+button{border-left:1px solid rgba(255,255,255,.16)}
+  .themeseg button:hover{background:rgba(255,255,255,.14);color:#fff}
+  .themeseg button[aria-pressed="true"]{background:rgba(255,255,255,.92);color:#0f172a}
+  .themeseg button:focus-visible{outline:2px solid #5ee7a8;outline-offset:-2px}
+  [data-theme="night"] .themeseg{border-color:rgba(255,150,120,.32);background:rgba(255,106,79,.14)}
+  [data-theme="night"] .themeseg button{color:#ffd0c2}
+  [data-theme="night"] .themeseg button:hover{background:rgba(255,106,79,.22);color:#ffe3d9}
+  [data-theme="night"] .themeseg button[aria-pressed="true"]{background:#ff8a6e;color:#1a0503}
+  /* Narrow screens: shrink rather than wrap into the headline. */
+  @media(max-width:700px){
+    .themeseg{top:12px;right:14px}
+    .themeseg button{padding:6px 9px;font-size:11.5px;gap:4px}
+    .themeseg button .t{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="in">
+    <span class="brand"><span class="m">✦</span> Aurora Chaser</span>
+    <span class="ver" style="font-size:11px;font-weight:700;color:var(--muted)">v1.1.0</span>
+    <span class="sp"></span>
+    <a class="btn hideSm" href="#how">How it decides</a>
+    <a class="btn hideSm" href="#data">Data sources</a>
+    <a class="btn hideSm" href="#specs">Specs</a>
+    <a class="btn primary" href="https://github.com/PaoloCortezCZ/Aurora-Chaser-for-Axis-Camera/releases" rel="noopener">Download .eap</a>
+    <a class="btn" href="https://github.com/PaoloCortezCZ/Aurora-Chaser-for-Axis-Camera" rel="noopener">GitHub</a>
+  </div>
+</div>
+
+<div class="hero">
+  <div class="veil"></div>
+  <svg class="curtain" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="c1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#34d399" stop-opacity=".85"/>
+        <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="c2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#a78bfa" stop-opacity=".55"/>
+        <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="c3" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f87171" stop-opacity=".45"/>
+        <stop offset="100%" stop-color="#f87171" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path d="M0,26 C150,4 250,66 400,40 C560,12 640,74 800,44 C950,16 1060,64 1200,34 L1200,182 C1060,206 950,152 800,180 C640,208 560,150 400,178 C250,204 150,146 0,168 Z" fill="url(#c1)"/>
+    <path d="M0,64 C170,42 260,104 420,80 C580,56 660,112 830,86 C980,62 1080,102 1200,78 L1200,150 C1080,172 980,132 830,156 C660,180 580,124 420,148 C260,172 170,114 0,136 Z" fill="url(#c2)"/>
+    <path d="M0,8 C200,-14 300,44 480,20 C660,-4 760,52 940,28 C1080,10 1140,38 1200,26 L1200,96 C1140,108 1080,80 940,96 C760,118 660,64 480,88 C300,112 200,54 0,76 Z" fill="url(#c3)"/>
+  </svg>
+  <div class="themeseg" id="themeSegHero" role="group" aria-label="Colour theme"><button type="button" data-t="dark" aria-pressed="true"><span class="e">🌙</span><span class="t">Dark</span></button><button type="button" data-t="night" aria-pressed="false"><span class="e">🔴</span><span class="t">Night</span></button><button type="button" data-t="light" aria-pressed="false"><span class="e">☀️</span><span class="t">Light</span></button></div>
+  <div class="inner">
+    <span class="kicker">◆ Standalone ACAP for AXIS OS 12</span>
+    <h1>An Axis camera that knows <span class="g">where to look</span> — and when not to bother.</h1>
+    <p>Aurora Chaser reads the NOAA space-weather nowcast every few minutes, works out which part of the sky is actually worth photographing from <em>your</em> camera's position, and turns the lens there. Then it checks the sun, the cloud and the moon — and stands down when the answer is no.</p>
+    <div class="facts">
+      <div class="fact"><div class="n">65,160</div><div class="l">grid cells / scan</div></div>
+      <div class="fact"><div class="n">~30 min</div><div class="l">forecast lead</div></div>
+      <div class="fact"><div class="n">1,687 km</div><div class="l">detection reach</div></div>
+      <div class="fact"><div class="n">4</div><div class="l">gates, multiplied</div></div>
+      <div class="fact"><div class="n">0</div><div class="l">API keys required</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+
+<section id="live" style="padding-top:46px">
+  <div class="split"><h2 style="margin:0">Running on a camera</h2><span class="tag">live data</span></div>
+  <h3>The auroral oval, drawn from the grid the app aims by</h3>
+  <p class="lede">These are not mockups. Every frame below is the settings UI on a camera in northern Norway, showing <b>2,579 live OVATION cells</b> valid 19:57 UTC — the same grid the aiming logic scored, not a prettier separate feed.</p>
+
+  <div class="shotwrap" style="margin-top:22px">
+    <div class="shotbar">
+      <span class="lbl">Theme</span>
+      <span class="seg" id="themeSeg">
+        <button type="button" data-t="dark"  aria-pressed="true"><span class="e">🌙</span> Dark</button>
+        <button type="button" data-t="night" aria-pressed="false"><span class="e">🔴</span> Night</button>
+        <button type="button" data-t="light" aria-pressed="false"><span class="e">☀️</span> Light</button>
+      </span>
+      <span class="sp"></span>
+      <label class="toggle"><input type="checkbox" id="radarChk"> Precipitation radar</label>
+    </div>
+      <picture class="shotpic" data-theme-shot="dark" data-kind="oval" style="display:none">
+        <source srcset="img/ui-dark-oval.webp" type="image/webp">
+        <img class="shot" src="img/ui-dark-oval.png" alt="Aurora Chaser map view — dark theme" loading="lazy" width="1632" height="952">
+      </picture>
+      <picture class="shotpic" data-theme-shot="dark" data-kind="radar" style="display:none">
+        <source srcset="img/ui-dark-radar.webp" type="image/webp">
+        <img class="shot" src="img/ui-dark-radar.png" alt="Aurora Chaser map view — dark theme, precipitation radar on" loading="lazy" width="1632" height="952">
+      </picture>
+      <picture class="shotpic" data-theme-shot="night" data-kind="oval" style="display:none">
+        <source srcset="img/ui-night-oval.webp" type="image/webp">
+        <img class="shot" src="img/ui-night-oval.png" alt="Aurora Chaser map view — night theme" loading="lazy" width="1632" height="952">
+      </picture>
+      <picture class="shotpic" data-theme-shot="night" data-kind="radar" style="display:none">
+        <source srcset="img/ui-night-radar.webp" type="image/webp">
+        <img class="shot" src="img/ui-night-radar.png" alt="Aurora Chaser map view — night theme, precipitation radar on" loading="lazy" width="1632" height="952">
+      </picture>
+      <picture class="shotpic" data-theme-shot="light" data-kind="oval" style="display:none">
+        <source srcset="img/ui-light-oval.webp" type="image/webp">
+        <img class="shot" src="img/ui-light-oval.png" alt="Aurora Chaser map view — light theme" loading="lazy" width="1632" height="952">
+      </picture>
+      <picture class="shotpic" data-theme-shot="light" data-kind="radar" style="display:none">
+        <source srcset="img/ui-light-radar.webp" type="image/webp">
+        <img class="shot" src="img/ui-light-radar.png" alt="Aurora Chaser map view — light theme, precipitation radar on" loading="lazy" width="1632" height="952">
+      </picture>
+    <div class="shotcap" id="shotCap"></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:22px">
+    <div>
+      <h4>What you are looking at</h4>
+      <div class="feat"><span class="k">◆</span><span><b>The oval</b> — OVATION probability from 5% to 90%+, one 1°×1° cell each, softened so it reads as emission rather than a lattice. You can watch it expand equatorward during a storm.</span></div>
+      <div class="feat"><span class="k">◆</span><span><b>Two dashed rings</b> — the horizon limits at 1,175 km and 1,687 km. Inside the inner one the green curtain clears your horizon; between them only the red top does; outside the outer one the aurora is real and invisible from here.</span></div>
+      <div class="feat"><span class="k">◆</span><span><b>Coloured wedges</b> — each PTZ preset or CamSwitcher view, with the compass sector it covers. The numbered badge is the preset the app will call.</span></div>
+      <div class="feat"><span class="k">◆</span><span><b>Target dots</b> — the ranked candidates. Filled = 557.7 nm curtain, hollow = 630 nm top only. Click one to lock the camera to that bearing.</span></div>
+    </div>
+    <div>
+      <h4>Why the rings matter more than they look</h4>
+      <p style="font-size:14px;color:var(--muted)">In the shots above the oval spills well past the outer ring, over Russia and the pole. That part is genuinely happening and genuinely unphotographable from this camera — it is below the horizon.</p>
+      <p style="font-size:14px;color:var(--muted)">Every aurora map on the internet shows you the first fact. Drawing the second one next to it is the difference between a picture of space weather and a decision about where to point a lens.</p>
+      <div class="callout g" style="margin-top:14px">
+        <b>Turning the radar on</b> overlays precipitation as a rough proxy for thick cloud. The app's own cloud gate uses Open-Meteo forecasts sampled <i>along each sightline</i> rather than radar, so the two will not always agree — radar shows precipitation, not the thin overcast that also ruins a shot.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ WHY ============================ -->
+<section>
+  <h2>The problem</h2>
+  <h3>Aurora apps tell you something is happening. They don't point a camera at it.</h3>
+  <p class="lede">A geomagnetic index is not a photograph. Between "Kp is 6" and a usable frame sit three questions no space-weather feed answers: is it dark where the camera is, is the sky clear in <em>that direction</em>, and is the arc high enough above the horizon to fill a frame at all. Aurora Chaser answers all four, then acts on the answer.</p>
+
+  <div class="grid g3" style="margin-top:26px">
+    <div class="card">
+      <span class="ico">🎯</span>
+      <h4>It aims</h4>
+      <p>Not an alert — a PTZ movement. The app ranks every visible cell of the auroral oval, clusters them into arcs, and drives the camera to the brightest one via presets, CamSwitcher views, or absolute pan/tilt.</p>
+      <p>Tilt is <em>calculated</em>, not configured: the apparent elevation of a curtain follows from its distance.</p>
+    </div>
+    <div class="card">
+      <span class="ico">🌗</span>
+      <h4>It knows when not to</h4>
+      <p>Four conditions multiply. Any one at zero zeroes the result — a 90% aurora forecast at noon scores exactly nothing, and the app says so rather than swinging a camera at a sunlit sky.</p>
+      <p>When it stands down, it names the reason: <em>activity</em>, <em>darkness</em>, <em>cloud</em> or <em>moonlight</em>.</p>
+    </div>
+    <div class="card">
+      <span class="ico">🔴</span>
+      <h4>It sees red aurora</h4>
+      <p>Most models track the green curtain at 110 km. Aurora Chaser evaluates the red 630 nm layer at 230 km too — which clears the horizon from 500 km further away.</p>
+      <p>That is the difference between detecting a mid-latitude storm and reporting an empty sky.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ GATES ============================ -->
+<section>
+  <div class="split" id="how"><h2 style="margin:0">How it decides</h2><span class="tag">core model</span></div>
+  <h3>Four gates, multiplied — not a checklist</h3>
+
+  <div class="formula">
+    <div class="eq">
+      <span class="t">activity</span><span class="x">×</span>
+      <span class="t">darkness</span><span class="x">×</span>
+      <span class="t">clear sky</span><span class="x">×</span>
+      <span class="t">moonlight</span>
+      <span class="x">=</span><span class="t" style="border-color:var(--green);color:var(--green)">score</span>
+    </div>
+    <p class="note">A storm is one condition — convection is there or it is not. An aurora you can actually photograph is a conjunction, and three parts of it have nothing to do with space weather. Multiplying is the honest model: it makes a perfect forecast under overcast worth zero, exactly as it is in reality.</p>
+  </div>
+
+  <p>The multiplicative form pays for itself twice. It cannot produce a confident-looking score from a single strong input, and because one factor is always the smallest, the app gets a free diagnostic — <b>the limiting factor</b> — which is what the interface shows instead of a bare "quiet".</p>
+
+  <div class="tbl" style="margin-top:20px"><table>
+    <thead><tr><th>Gate</th><th>Source</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td><b>Activity</b></td><td>OVATION grid, boosted by solar wind and ground magnetometers</td><td>Probability of visible aurora at each cell, weighted by how high it sits</td></tr>
+      <tr><td><b>Darkness</b></td><td>Solar elevation, computed locally</td><td>Hard gate. Zero above −6°, full below −15°, linear ramp between</td></tr>
+      <tr><td><b>Clear sky</b></td><td>Open-Meteo cloud cover</td><td>Sampled at the camera <em>and</em> along each candidate sightline; the worse wins</td></tr>
+      <tr><td><b>Moonlight</b></td><td>Lunar phase + altitude, computed locally</td><td>Soft penalty, up to 40% at full moon near the zenith</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ DARKNESS ============================ -->
+<section>
+  <div class="split"><h2 style="margin:0">The darkness gate</h2><span class="tag">no network required</span></div>
+  <h3>The camera waits for the sun to drop below −6°</h3>
+
+  <p class="lede">Civil twilight ends at a solar elevation of −6°. Above that, no aurora is visible at any strength, so the app scores zero and — importantly — <b>short-circuits before making a single network request</b>. There is no reason to pull a 900 KB grid at two in the afternoon.</p>
+
+  <p>Below −6° the gate opens gradually rather than snapping on, because twilight genuinely fades the aurora in. Full credit arrives at −15°, close to astronomical darkness. Both thresholds are configurable; a bright display punches through earlier, which is what the −6° start allows for.</p>
+
+  <div class="grid g2" style="margin-top:20px">
+    <div class="tbl"><table>
+      <thead><tr><th>Sun elevation</th><th>Darkness factor</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="num">0°</td><td class="num">0%</td><td style="color:var(--muted)">daylight — no fetch</td></tr>
+        <tr><td class="num">−3°</td><td class="num">0%</td><td style="color:var(--muted)">civil twilight</td></tr>
+        <tr><td class="num">−6°</td><td class="num">0%</td><td style="color:var(--muted)">gate opens</td></tr>
+        <tr><td class="num">−8°</td><td class="num">22%</td><td style="color:var(--muted)">brightest arcs only</td></tr>
+        <tr><td class="num">−10.5°</td><td class="num">50%</td><td style="color:var(--muted)">nautical twilight</td></tr>
+        <tr><td class="num">−13°</td><td class="num">78%</td><td style="color:var(--muted)">—</td></tr>
+        <tr><td class="num">−15°</td><td class="num">100%</td><td style="color:var(--green);font-weight:600">full darkness</td></tr>
+      </tbody>
+    </table></div>
+    <div>
+      <div class="callout g" style="margin-top:0">
+        <b>Polar day is handled properly.</b> Above the Arctic Circle in summer the sun never sets. Rather than reporting a permanent "quiet", the app searches forward 36 hours, finds no crossing, and states plainly: <em>no darkness in the next 36 h</em>. A camera in Tromsø simply reports the midnight sun instead of pretending.
+      </div>
+      <div class="callout">
+        <b>Moonlight, for context.</b> A full moon 60° up keeps 60% of the score; the same moon below the horizon costs nothing; a new moon overhead costs nothing. Phase and altitude are both accounted for.
+      </div>
+      <p style="font-size:13.5px;color:var(--muted)">Around the September equinox the gate is open for roughly <b>9.6 hours</b> at Tromsø and <b>10.8 hours</b> at Prague — Prague being lower latitude gets the longer true-dark window at that date.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ PHYSICS ============================ -->
+<section>
+  <div class="split"><h2 style="margin:0">Why the search radius is 1,200 km</h2><span class="tag">the differentiator</span></div>
+  <h3>Aurora is not on the ground — so Earth's curvature sets the reach</h3>
+
+  <p class="lede">A storm-chasing camera samples 80 km around itself, because storms sit on the surface. Aurora sits 100–400 km up, which means a curtain far beyond the visible landscape is still well above the horizon. Two emission layers matter, and they behave very differently.</p>
+
+  <div class="grid g2" style="margin:22px 0">
+    <div class="card" style="border-left:3px solid var(--green)">
+      <h4><span class="pill green">GREEN</span> &nbsp;557.7 nm oxygen</h4>
+      <p>The familiar structured curtain, emitting at about <b>110 km</b>. Above the horizon out to <b>1,175 km</b>. This is the classic high-latitude subject — rays, folds, visible motion.</p>
+    </div>
+    <div class="card" style="border-left:3px solid var(--red)">
+      <h4><span class="pill red">RED</span> &nbsp;630 nm oxygen</h4>
+      <p>The diffuse top of the curtain, emitting at <b>200–400 km</b>. Above the horizon out to <b>1,687 km</b> — over 500 km further. Fainter, slower, and often the <em>only</em> thing visible from mid latitudes.</p>
+    </div>
+  </div>
+
+  <div class="chartbox">
+    <div class="legend">
+      <span><i style="background:var(--green)"></i>Green 557.7 nm @ 110 km</span>
+      <span><i style="background:var(--red)"></i>Red 630 nm @ 230 km</span>
+      <span style="opacity:.8">Apparent elevation above the observer's horizon</span>
+    </div>
+    <svg viewBox="0 0 720 250" width="100%" height="250" role="img"
+         aria-label="Apparent elevation of aurora against ground distance. The green 110 km layer drops below the horizon at about 1175 km; the red 230 km layer stays visible to about 1687 km.">
+      <g stroke="var(--line)" stroke-width="1">
+        <line x1="58" y1="210" x2="688" y2="210"/>
+        <line x1="58" y1="30" x2="58" y2="210"/>
+      </g>
+      <g stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4" opacity=".8">
+        <line x1="58" y1="174" x2="688" y2="174"/>
+        <line x1="58" y1="138" x2="688" y2="138"/>
+        <line x1="58" y1="102" x2="688" y2="102"/>
+        <line x1="58" y1="66"  x2="688" y2="66"/>
+      </g>
+      <g fill="var(--muted)" font-size="10.5" text-anchor="end" font-family="system-ui">
+        <text x="51" y="213">0°</text><text x="51" y="177">10°</text><text x="51" y="141">20°</text>
+        <text x="51" y="105">30°</text><text x="51" y="69">40°</text><text x="51" y="34">50°+</text>
+      </g>
+      <g fill="var(--muted)" font-size="10.5" text-anchor="middle" font-family="system-ui">
+        <text x="58"  y="228">0</text>
+        <text x="238" y="228">500</text>
+        <text x="418" y="228">1000</text>
+        <text x="598" y="228">1500</text>
+        <text x="373" y="245" font-size="11">ground distance from camera (km)</text>
+      </g>
+      <path d="M92.2 35.4L94.0 40.7L95.8 45.8L97.6 50.7L99.4 55.3L101.2 59.8L103.0 64.1L104.8 68.1L106.6 72.0L108.4 75.8L110.2 79.3L112.0 82.8L113.8 86.0L115.6 89.2L117.4 92.2L119.2 95.1L121.0 97.9L122.8 100.6L124.6 103.1L126.4 105.6L128.2 108.0L130.0 110.3L131.8 112.5L133.6 114.6L135.4 116.7L137.2 118.6L139.0 120.6L140.8 122.4L142.6 124.2L144.4 125.9L146.2 127.6L148.0 129.2L149.8 130.8L151.6 132.3L153.4 133.8L155.2 135.2L157.0 136.6L158.8 137.9L160.6 139.2L162.4 140.5L164.2 141.7L166.0 142.9L167.8 144.1L169.6 145.3L171.4 146.4L173.2 147.4L175.0 148.5L176.8 149.5L178.6 150.5L180.4 151.5L182.2 152.4L184.0 153.4L185.8 154.3L187.6 155.2L189.4 156.0L191.2 156.9L193.0 157.7L194.8 158.5L196.6 159.3L198.4 160.1L200.2 160.8L202.0 161.6L203.8 162.3L205.6 163.0L207.4 163.7L209.2 164.4L211.0 165.1L212.8 165.7L214.6 166.4L216.4 167.0L218.2 167.6L220.0 168.3L221.8 168.9L223.6 169.5L225.4 170.0L227.2 170.6L229.0 171.2L230.8 171.7L232.6 172.2L234.4 172.8L236.2 173.3L238.0 173.8L239.8 174.3L241.6 174.8L243.4 175.3L245.2 175.8L247.0 176.3L248.8 176.7L250.6 177.2L252.4 177.7L254.2 178.1L256.0 178.6L257.8 179.0L259.6 179.4L261.4 179.8L263.2 180.3L265.0 180.7L266.8 181.1L268.6 181.5L270.4 181.9L272.2 182.3L274.0 182.7L275.8 183.0L277.6 183.4L279.4 183.8L281.2 184.1L283.0 184.5L284.8 184.9L286.6 185.2L288.4 185.6L290.2 185.9L292.0 186.3L293.8 186.6L295.6 186.9L297.4 187.3L299.2 187.6L301.0 187.9L302.8 188.2L304.6 188.6L306.4 188.9L308.2 189.2L310.0 189.5L311.8 189.8L313.6 190.1L315.4 190.4L317.2 190.7L319.0 191.0L320.8 191.3L322.6 191.5L324.4 191.8L326.2 192.1L328.0 192.4L329.8 192.7L331.6 192.9L333.4 193.2L335.2 193.5L337.0 193.7L338.8 194.0L340.6 194.3L342.4 194.5L344.2 194.8L346.0 195.0L347.8 195.3L349.6 195.5L351.4 195.8L353.2 196.0L355.0 196.3L356.8 196.5L358.6 196.8L360.4 197.0L362.2 197.2L364.0 197.5L365.8 197.7L367.6 197.9L369.4 198.2L371.2 198.4L373.0 198.6L374.8 198.9L376.6 199.1L378.4 199.3L380.2 199.5L382.0 199.7L383.8 200.0L385.6 200.2L387.4 200.4L389.2 200.6L391.0 200.8L392.8 201.0L394.6 201.2L396.4 201.4L398.2 201.6L400.0 201.8L401.8 202.0L403.6 202.3L405.4 202.5L407.2 202.7L409.0 202.9L410.8 203.0L412.6 203.2L414.4 203.4L416.2 203.6L418.0 203.8L419.8 204.0L421.6 204.2L423.4 204.4L425.2 204.6L427.0 204.8L428.8 205.0L430.6 205.1L432.4 205.3L434.2 205.5L436.0 205.7L437.8 205.9L439.6 206.1L441.4 206.2L443.2 206.4L445.0 206.6L446.8 206.8L448.6 207.0L450.4 207.1L452.2 207.3L454.0 207.5L455.8 207.6L457.6 207.8L459.4 208.0L461.2 208.2L463.0 208.3L464.8 208.5L466.6 208.7L468.4 208.8L470.2 209.0L472.0 209.2L473.8 209.3L475.6 209.5L477.4 209.7L479.2 209.8L481.0 210.0" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M124.6 30.5L126.4 33.3L128.2 36.0L130.0 38.7L131.8 41.3L133.6 43.9L135.4 46.4L137.2 48.8L139.0 51.2L140.8 53.6L142.6 55.9L144.4 58.1L146.2 60.3L148.0 62.5L149.8 64.6L151.6 66.7L153.4 68.7L155.2 70.7L157.0 72.6L158.8 74.5L160.6 76.4L162.4 78.2L164.2 80.0L166.0 81.7L167.8 83.5L169.6 85.1L171.4 86.8L173.2 88.4L175.0 90.0L176.8 91.5L178.6 93.1L180.4 94.6L182.2 96.0L184.0 97.5L185.8 98.9L187.6 100.3L189.4 101.6L191.2 102.9L193.0 104.3L194.8 105.5L196.6 106.8L198.4 108.0L200.2 109.3L202.0 110.5L203.8 111.6L205.6 112.8L207.4 113.9L209.2 115.0L211.0 116.1L212.8 117.2L214.6 118.3L216.4 119.3L218.2 120.3L220.0 121.3L221.8 122.3L223.6 123.3L225.4 124.3L227.2 125.2L229.0 126.2L230.8 127.1L232.6 128.0L234.4 128.9L236.2 129.7L238.0 130.6L239.8 131.4L241.6 132.3L243.4 133.1L245.2 133.9L247.0 134.7L248.8 135.5L250.6 136.3L252.4 137.1L254.2 137.8L256.0 138.6L257.8 139.3L259.6 140.0L261.4 140.7L263.2 141.4L265.0 142.1L266.8 142.8L268.6 143.5L270.4 144.2L272.2 144.8L274.0 145.5L275.8 146.1L277.6 146.8L279.4 147.4L281.2 148.0L283.0 148.6L284.8 149.2L286.6 149.8L288.4 150.4L290.2 151.0L292.0 151.6L293.8 152.1L295.6 152.7L297.4 153.3L299.2 153.8L301.0 154.4L302.8 154.9L304.6 155.4L306.4 156.0L308.2 156.5L310.0 157.0L311.8 157.5L313.6 158.0L315.4 158.5L317.2 159.0L319.0 159.5L320.8 160.0L322.6 160.5L324.4 160.9L326.2 161.4L328.0 161.9L329.8 162.3L331.6 162.8L333.4 163.2L335.2 163.7L337.0 164.1L338.8 164.5L340.6 165.0L342.4 165.4L344.2 165.8L346.0 166.2L347.8 166.7L349.6 167.1L351.4 167.5L353.2 167.9L355.0 168.3L356.8 168.7L358.6 169.1L360.4 169.5L362.2 169.9L364.0 170.3L365.8 170.6L367.6 171.0L369.4 171.4L371.2 171.8L373.0 172.1L374.8 172.5L376.6 172.9L378.4 173.2L380.2 173.6L382.0 173.9L383.8 174.3L385.6 174.6L387.4 175.0L389.2 175.3L391.0 175.6L392.8 176.0L394.6 176.3L396.4 176.7L398.2 177.0L400.0 177.3L401.8 177.6L403.6 178.0L405.4 178.3L407.2 178.6L409.0 178.9L410.8 179.2L412.6 179.5L414.4 179.8L416.2 180.1L418.0 180.4L419.8 180.8L421.6 181.1L423.4 181.3L425.2 181.6L427.0 181.9L428.8 182.2L430.6 182.5L432.4 182.8L434.2 183.1L436.0 183.4L437.8 183.7L439.6 183.9L441.4 184.2L443.2 184.5L445.0 184.8L446.8 185.0L448.6 185.3L450.4 185.6L452.2 185.9L454.0 186.1L455.8 186.4L457.6 186.7L459.4 186.9L461.2 187.2L463.0 187.4L464.8 187.7L466.6 188.0L468.4 188.2L470.2 188.5L472.0 188.7L473.8 189.0L475.6 189.2L477.4 189.5L479.2 189.7L481.0 189.9L482.8 190.2L484.6 190.4L486.4 190.7L488.2 190.9L490.0 191.2L491.8 191.4L493.6 191.6L495.4 191.9L497.2 192.1L499.0 192.3L500.8 192.6L502.6 192.8L504.4 193.0L506.2 193.2L508.0 193.5L509.8 193.7L511.6 193.9L513.4 194.1L515.2 194.4L517.0 194.6L518.8 194.8L520.6 195.0L522.4 195.2L524.2 195.5L526.0 195.7L527.8 195.9L529.6 196.1L531.4 196.3L533.2 196.5L535.0 196.7L536.8 196.9L538.6 197.2L540.4 197.4L542.2 197.6L544.0 197.8L545.8 198.0L547.6 198.2L549.4 198.4L551.2 198.6L553.0 198.8L554.8 199.0L556.6 199.2L558.4 199.4L560.2 199.6L562.0 199.8L563.8 200.0L565.6 200.2L567.4 200.4L569.2 200.6L571.0 200.8L572.8 201.0L574.6 201.2L576.4 201.3L578.2 201.5L580.0 201.7L581.8 201.9L583.6 202.1L585.4 202.3L587.2 202.5L589.0 202.7L590.8 202.9L592.6 203.0L594.4 203.2L596.2 203.4L598.0 203.6L599.8 203.8L601.6 204.0L603.4 204.1L605.2 204.3L607.0 204.5L608.8 204.7L610.6 204.9L612.4 205.0L614.2 205.2L616.0 205.4L617.8 205.6L619.6 205.7L621.4 205.9L623.2 206.1L625.0 206.3L626.8 206.4L628.6 206.6L630.4 206.8L632.2 206.9L634.0 207.1L635.8 207.3L637.6 207.5L639.4 207.6L641.2 207.8L643.0 208.0L644.8 208.1L646.6 208.3L648.4 208.5L650.2 208.6L652.0 208.8L653.8 209.0L655.6 209.1L657.4 209.3L659.2 209.5L661.0 209.6L662.8 209.8L664.6 209.9" fill="none" stroke="var(--red)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 4"/>
+      <g>
+        <line x1="481" y1="210" x2="481" y2="150" stroke="var(--green)" stroke-width="1.4" stroke-dasharray="2 3" opacity=".9"/>
+        <text x="481" y="143" fill="var(--green)" font-size="10.5" text-anchor="middle" font-weight="700" font-family="system-ui">1175 km</text>
+        <text x="481" y="132" fill="var(--muted)" font-size="9.5" text-anchor="middle" font-family="system-ui">green horizon</text>
+        <line x1="665" y1="210" x2="665" y2="150" stroke="var(--red)" stroke-width="1.4" stroke-dasharray="2 3" opacity=".9"/>
+        <text x="663" y="143" fill="var(--red)" font-size="10.5" text-anchor="middle" font-weight="700" font-family="system-ui">1687 km</text>
+        <text x="663" y="132" fill="var(--muted)" font-size="9.5" text-anchor="middle" font-family="system-ui">red horizon</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="callout r">
+    <b>This is why mid-latitude cameras work at all.</b> During the May 2024 G5 storm, observers in Bohemia at 50°N photographed red aurora whose base sat over the Baltic — they were seeing the top of a curtain hundreds of kilometres away. A model evaluating only the 110 km layer discards those cells as "below horizon" and reports nothing, on precisely the nights that matter most south of 60°N. Aurora Chaser evaluates both layers, keeps whichever clears the horizon, and labels which one you are looking at.
+  </div>
+
+  <div class="tbl scroll" style="margin-top:18px"><table>
+    <thead><tr><th>Ground distance</th><th>Green 110 km</th><th>Red 230 km</th><th>What you'd frame</th></tr></thead>
+    <tbody>
+      <tr><td class="num">100 km</td><td class="num">47.0°</td><td class="num">65.7°</td><td>overhead — wide lens, look up</td></tr>
+      <tr><td class="num">300 km</td><td class="num">18.6°</td><td class="num">35.6°</td><td>high arc, clean foreground</td></tr>
+      <tr><td class="num">600 km</td><td class="num">7.6°</td><td class="num">17.9°</td><td>classic horizon arc</td></tr>
+      <tr><td class="num">1000 km</td><td class="num">1.7°</td><td class="num">8.2°</td><td>low glow, needs a clear horizon</td></tr>
+      <tr><td class="num">1200 km</td><td style="color:var(--muted)">below horizon</td><td class="num">5.2°</td><td><span class="pill red">RED</span> mid-latitude storm signature</td></tr>
+      <tr><td class="num">1600 km</td><td style="color:var(--muted)">below horizon</td><td class="num">0.8°</td><td>extreme range, red only</td></tr>
+    </tbody>
+  </table></div>
+  <p style="font-size:12.5px;color:var(--muted);margin-top:10px">Elevation angles account for Earth curvature and are computed by the app for every candidate cell; the same value drives PTZ tilt.</p>
+</section>
+
+<!-- ============================ DATA ============================ -->
+<section>
+  <div class="split" id="data"><h2 style="margin:0">Data sources</h2><span class="tag">all free · no API key</span></div>
+  <h3>Public feeds, read directly from the camera</h3>
+
+  <div class="tbl scroll"><table>
+    <thead><tr><th>Source</th><th>What it provides</th><th>Cadence</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>NOAA SWPC OVATION</b><br><code>services.swpc.noaa.gov/json/ovation_aurora_latest.json</code></td>
+        <td>Global 1°×1° grid of visible-aurora probability — 65,160 cells, both hemispheres</td>
+        <td class="num">~5 min<br>~30 min ahead</td>
+        <td><b>The aiming source.</b> Arrives pre-sampled, so one fetch covers the planet</td>
+      </tr>
+      <tr>
+        <td><b>Planetary Kp</b><br><code>.../products/noaa-planetary-k-index-forecast.json</code></td>
+        <td>3-hourly geomagnetic index plus a 3-day forecast</td>
+        <td class="num">3 h</td>
+        <td>Planning — "is tonight worth it" — and the fallback target</td>
+      </tr>
+      <tr>
+        <td><b>Real-time solar wind</b><br><code>.../json/rtsw/rtsw_mag_1m.json</code></td>
+        <td>Interplanetary field Bz/Bt, speed and density, measured at L1 by IMAP (ACE as backup)</td>
+        <td class="num">1 min</td>
+        <td>30–60 minutes of genuine early warning</td>
+      </tr>
+      <tr>
+        <td><b>Open-Meteo</b></td>
+        <td>Cloud cover — total, low, mid, high — at the camera and along each sightline</td>
+        <td class="num">per scan</td>
+        <td>The gate that decides whether any of the above matters</td>
+      </tr>
+      <tr>
+        <td><b>AuroraWatch UK</b><br><span style="color:var(--muted);font-size:12.5px">Lancaster University</span></td>
+        <td>Ground magnetometer status — green / yellow / amber / red</td>
+        <td class="num">3 min</td>
+        <td>Optional corroboration. Has no direction, so it never aims</td>
+      </tr>
+      <tr>
+        <td><b>Sun &amp; Moon</b></td>
+        <td>Solar elevation, lunar phase and altitude</td>
+        <td class="num">instant</td>
+        <td>Computed on the camera. No network, no dependency, no failure mode</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout">
+    <b>Why Bz matters more than Kp.</b> Kp is a three-hour <em>average</em>, published after the fact — an app watching only Kp is always reporting the past. Bz is measured 1.5 million km upstream at the L1 point, which is roughly how long the plasma takes to reach us. A strongly southward Bz couples the solar wind to Earth's field and the oval expands within the hour; a <em>northward</em> Bz can sit on a 700 km/s stream and produce nothing at all. Aurora Chaser uses Bz as a surge multiplier on top of the grid, precisely because the grid is already 30 minutes old when you read it.
+  </div>
+
+  <div class="grid g2" style="margin-top:18px">
+    <div class="tbl"><table>
+      <thead><tr><th>Solar wind</th><th>Surge boost</th></tr></thead>
+      <tbody>
+        <tr><td class="num">Bz +2 nT, 700 km/s</td><td class="num">0.00 <span style="color:var(--muted)">— fast but northward</span></td></tr>
+        <tr><td class="num">Bz −5 nT, 450 km/s</td><td class="num">0.23</td></tr>
+        <tr><td class="num">Bz −10 nT, 550 km/s</td><td class="num">0.52</td></tr>
+        <tr><td class="num">Bz −15 nT, 650 km/s</td><td class="num">0.86</td></tr>
+        <tr><td class="num">Bz −25 nT, 800 km/s</td><td class="num">1.00 <span style="color:var(--green)">— severe</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Kp</th><th>Oval reaches</th><th>Roughly</th></tr></thead>
+      <tbody>
+        <tr><td class="num">3</td><td class="num">60.4°</td><td>Oslo, Helsinki</td></tr>
+        <tr><td class="num">5</td><td class="num">56.3°</td><td>Edinburgh, Moscow</td></tr>
+        <tr><td class="num">7</td><td class="num">52.2°</td><td>Amsterdam, Warsaw</td></tr>
+        <tr><td class="num">8</td><td class="num">50.1°</td><td><b>Prague, Kraków</b></td></tr>
+        <tr><td class="num">9</td><td class="num">48.1°</td><td>Munich, Vienna</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <p style="font-size:12.5px;color:var(--muted)">Equatorward oval boundary in corrected geomagnetic latitude. Cities are indicative — geomagnetic and geographic latitude differ, and red aurora is visible from well south of the boundary.</p>
+</section>
+
+<!-- ============================ WHAT YOU SEE ============================ -->
+<section>
+  <h2>On the camera</h2>
+  <h3>What the operator actually sees</h3>
+
+  <div class="grid g3">
+    <div class="card">
+      <span class="ico">📊</span>
+      <h4>The gate panel</h4>
+      <p>Four live bars — activity, darkness, clear sky, moonlight — with the limiting one highlighted. It answers the question the app gets asked most: <em>it says quiet, why?</em></p>
+    </div>
+    <div class="card">
+      <span class="ico">🗺️</span>
+      <h4>The map</h4>
+      <p>The full auroral oval as a live heatmap, plus the ranked targets and the two horizon rings. Cells below the horizon are never chosen — they are physically invisible, however bright the oval looks on a flat map. Click a target to lock the camera to it.</p>
+    </div>
+    <div class="card">
+      <span class="ico">📺</span>
+      <h4>Burned-in overlay</h4>
+      <p>Fifteen fields to CamOverlay Custom Graphics or InfoTicker: band, bearing, probability, elevation, Kp, Bz, cloud, moon, and more — live on the video.</p>
+    </div>
+  </div>
+
+  <div class="callout g" style="margin-top:20px">
+    <b>A real status line:</b> <code>RED 62% · NNW 348° · 8° up · 65% cloud · Bz −9.4</code><br>
+    <span style="font-size:13px">Red band means the 630 nm top only — a low northern glow, not a structured curtain. Eight degrees up means a clear horizon matters. That one line tells a photographer what lens and what exposure before they leave the building.</span>
+  </div>
+</section>
+
+<!-- ============================ RELIABILITY ============================ -->
+<section>
+  <div class="split"><h2 style="margin:0">Reliability</h2><span class="tag">technical</span></div>
+  <h3>Degrades toward still-useful, never toward silently wrong</h3>
+  <p class="lede">Unattended cameras fail at 3 a.m. with nobody watching. Every failure path was chosen deliberately.</p>
+
+  <div class="tbl scroll" style="margin-top:14px"><table>
+    <thead><tr><th>Situation</th><th>Behaviour</th><th>Reasoning</th></tr></thead>
+    <tbody>
+      <tr><td>OVATION unreachable, cache under 45 min</td><td>Serve the cached grid</td><td>A 20-minute-old real oval beats a synthetic guess</td></tr>
+      <tr><td>OVATION unreachable, cold cache, Kp high</td><td>Synthesise a poleward target on the modelled oval boundary</td><td>Crude, but better than parking during a G3</td></tr>
+      <tr><td>Cloud API down</td><td>The gate <b>opens</b></td><td>Refusing to chase because a weather API is down is the wrong failure</td></tr>
+      <tr><td>AuroraWatch reports green</td><td>No penalty, ever</td><td>The station may be far away — absence of evidence is not evidence of absence</td></tr>
+      <tr><td>Polar day</td><td>Reports "no darkness in 36 h"</td><td>Honest, and distinguishable from "nothing happening"</td></tr>
+      <tr><td>Daylight</td><td>Short-circuits before any network call</td><td>Costs nothing to be right early</td></tr>
+      <tr><td>Camera command fails</td><td>Logged and swallowed; scanning continues</td><td>One bad PTZ call must not stop the loop</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ SPECS ============================ -->
+<section>
+  <div class="split" id="specs"><h2 style="margin:0">Specifications</h2><span class="tag">v1.1.0</span></div>
+  <div class="grid g2">
+    <div class="tbl"><table>
+      <thead><tr><th colspan="2">Platform</th></tr></thead>
+      <tbody>
+        <tr><td>Package</td><td>Standalone ACAP <code>.eap</code> — no CamScripter dependency</td></tr>
+        <tr><td>AXIS OS</td><td>12.10 – 13 (manifest schema 2.0)</td></tr>
+        <tr><td>Architecture</td><td>aarch64 (ARTPEC-8/9) · armv7hf (ARTPEC-7)</td></tr>
+        <tr><td>Runtime</td><td>Node.js 20, bundled — AXIS OS ships none</td></tr>
+        <tr><td>Dependencies</td><td>None at runtime. Pure Node standard library</td></tr>
+        <tr><td>Package size</td><td>~30 MB, dominated by the Node binary</td></tr>
+        <tr><td>Offline capable</td><td>Leaflet vendored — the map works with no route to the internet</td></tr>
+      </tbody>
+    </table></div>
+    <div class="tbl"><table>
+      <thead><tr><th colspan="2">Behaviour</th></tr></thead>
+      <tbody>
+        <tr><td>Aiming modes</td><td>PTZ presets · CamSwitcher views · absolute pan/tilt/zoom</td></tr>
+        <tr><td>Search radius</td><td>1,200 km default, clamped to the horizon</td></tr>
+        <tr><td>Scan interval</td><td>5 min — matches OVATION regeneration</td></tr>
+        <tr><td>Anti-jitter</td><td>15° arc clustering, 12° hysteresis, 3 min dwell</td></tr>
+        <tr><td>Coverage</td><td>180° arc centred on north by default</td></tr>
+        <tr><td>Map</td><td>Live OVATION oval, horizon rings, sector wedges, click-to-lock targets</td></tr>
+        <tr><td>Themes</td><td>Dark (default) · Night red-light · Light</td></tr>
+        <tr><td>Overlay</td><td>CamOverlay Custom Graphics + InfoTicker, 15 fields</td></tr>
+        <tr><td>Access</td><td>Local LAN or CamStreamer Cloud (device-connect.net)</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="callout" style="margin-top:20px">
+    <b>Why clustering matters.</b> The OVATION grid is noisy at single-cell level. Without merging cells into arcs, the chosen bearing jitters 10–20° between scans and the camera spends the night chasing statistical noise. Aurora Chaser merges by circular mean within 15° buckets before ranking — averaging 355° and 5° naively gives 180°, which points the camera at the ground.
+  </div>
+</section>
+
+<!-- ============================ INSTALL ============================ -->
+<section>
+  <h2>Getting started</h2>
+  <h3>Three steps</h3>
+  <ol class="steps">
+    <li><b>Install</b> — camera UI → System → Apps → Add app → upload the <code>.eap</code> matching your chip.</li>
+    <li><b>Set the location</b> — latitude and longitude of the camera. This is the origin for every bearing, distance and elevation, so precision here matters more than in any storm app: latitude decides whether the oval is overhead, on the horizon, or out of reach.</li>
+    <li><b>Assign presets or views</b> — give each the compass bearing it faces. The app does the rest.</li>
+  </ol>
+  <p style="margin-top:16px;font-size:14px;color:var(--muted)">Settings UI at <code>http://&lt;camera&gt;/local/aurora_chaser/</code>. No account, no API key, no cloud service required.</p>
+</section>
+
+
+<section id="get">
+  <div class="cta">
+    <h3 style="margin-bottom:8px">Get Aurora Chaser</h3>
+    <p style="color:var(--muted);max-width:56ch;margin:0 auto">Standalone <code>.eap</code> for AXIS OS 12.10+. Free, no account, no API key. Build it yourself with Docker, or grab a release.</p>
+    <div class="row">
+      <a class="primary" href="https://github.com/PaoloCortezCZ/Aurora-Chaser-for-Axis-Camera/releases" rel="noopener">↓ Download the .eap</a>
+      <a href="https://github.com/PaoloCortezCZ/Aurora-Chaser-for-Axis-Camera" rel="noopener">Source on GitHub</a>
+      <a href="https://ko-fi.com/K3K6RR4LY" rel="noopener"><span class="e">☕</span> Buy me a coffee</a>
+    </div>
+    <p style="font-size:12.5px;color:var(--muted);margin:18px 0 0">aarch64 for ARTPEC-8/9 · armv7hf for ARTPEC-7</p>
+  </div>
+</section>
+
+<footer>
+  <p><b>Aurora Chaser v1.1.0</b> — standalone ACAP for AXIS OS 12. Built on the Storm Chaser platform, sharing its VAPIX, CamSwitcher and CamOverlay integration.</p>
+  <p>NOAA SWPC data is public domain. Open-Meteo's free tier is non-commercial — set an API key for commercial deployments. AuroraWatch UK data © Lancaster University; see their API terms. Aurora emission altitudes and the Kp oval-boundary table follow standard published values; all figures in this document are computed by the shipping code.</p>
+</footer>
+
+</div>
+
+<script>
+  // Same three themes as the app, in the same order, defaulting to dark —
+  // this is a page about something you use after sunset.
+  var THEMES = ['dark', 'night', 'light'];
+  var heroSeg = document.getElementById('themeSegHero');
+
+  function setTheme(t) {
+    var theme = THEMES.indexOf(t) >= 0 ? t : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    // The control shows all three states, so "current" is an aria-pressed flag
+    // rather than a label that has to be read to know where you are.
+    heroSeg.querySelectorAll('button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.t === theme));
+    });
+    // localStorage throws rather than no-ops inside a sandboxed frame, so this
+    // is guarded: the page still works, it just stops remembering the choice.
+    try { localStorage.setItem('ac_page_theme', theme); } catch (e) {}
+    if (typeof window.syncGalleryToTheme === 'function') window.syncGalleryToTheme(theme);
+  }
+  heroSeg.querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.dataset.t); });
+  });
+
+  // ---- screenshot gallery: mirrors the app's own theme + radar controls -----
+  var CAPS = {
+    dark:  'Dark is the default — this app is used after sunset by definition.',
+    night: 'Night is a red-light mode. Rod cells are far less sensitive around 620–660 nm, so the interface stays readable without resetting the dark adaptation you are about to put back on the sky. Note the target dots: band is carried by <b>shape</b> (filled = green curtain, hollow = red top) precisely because hue is unavailable once everything is redshifted.',
+    light: 'Light, for daytime setup and installation work.'
+  };
+  var shotTheme = 'dark';
+  function renderShots() {
+    var radar = document.getElementById('radarChk').checked;
+    var kind = radar ? 'radar' : 'oval';
+    document.querySelectorAll('.shotpic').forEach(function (el) {
+      var on = el.dataset.themeShot === shotTheme && el.dataset.kind === kind;
+      el.style.display = on ? 'block' : 'none';
+      // Only the visible shot should be eagerly fetched.
+      if (on) { var img = el.querySelector('img'); if (img) img.loading = 'eager'; }
+    });
+    document.querySelectorAll('#themeSeg button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.t === shotTheme));
+    });
+    document.getElementById('shotCap').innerHTML =
+      CAPS[shotTheme] + (radar ? ' &nbsp;·&nbsp; Precipitation radar overlay on.' : '');
+  }
+  document.querySelectorAll('#themeSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { shotTheme = b.dataset.t; renderShots(); });
+  });
+  document.getElementById('radarChk').addEventListener('change', renderShots);
+  // The page theme drives which capture is shown: switching to Night should
+  // not leave a bright light-theme screenshot glowing on an otherwise red page.
+  window.syncGalleryToTheme = function (t) {
+    if (t === 'dark' || t === 'night' || t === 'light') { shotTheme = t; renderShots(); }
+  };
+  renderShots();
+
+  // Restore the visitor's choice last, so it can drive the gallery on load.
+  setTheme((function () {
+    try { return localStorage.getItem('ac_page_theme') || 'dark'; } catch (e) { return 'dark'; }
+  })());
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# ---- build output -----------------------------------------------------------
+# dist/ is regenerated inside the Docker build (.dockerignore excludes any host
+# copy), so committing it only creates merge noise and stale-file risk.
+aurora-chaser-acap/app/dist/
+aurora-chaser-acap/app/node_modules/
+aurora-chaser-acap/app/bin/
+aurora-chaser-acap/build-arm64/
+aurora-chaser-acap/build-armhf/
+*.eap
+
+# ---- local scratch ----------------------------------------------------------
+_to_delete/
+*.tar.gz
+screenshots-original/
+
+# ---- macOS ------------------------------------------------------------------
+.DS_Store
+**/.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# ---- editors ----------------------------------------------------------------
+.vscode/
+.idea/
+*.swp

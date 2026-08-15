@@ -1,0 +1,10 @@
+MIT License
+
+Copyright (c) 2024 Pavel Kotyza
+
+Bundled third-party components:
+- Node.js (https://nodejs.org/) — Dual licensed under MIT and which we use under MIT
+- TypeScript (https://www.typescriptlang.org/) — Apache 2.0
+- Open-Meteo API (https://open-meteo.com/) — Public API, CC BY 4.0 attribution
+
+NOTE: this file must be present and NON-EMPTY or the ACAP build fails.

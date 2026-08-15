@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aurora Chaser — Settings</title>
+<!-- Leaflet is vendored into the package. Cameras are often installed on
+     networks with no route to the public internet, and a map that silently
+     degrades to a compass because a CDN is unreachable is the wrong failure
+     on the one night it matters. -->
+<link rel="stylesheet" href="leaflet.css" />
+<script src="leaflet.js"></script>
+<style>
+  :root {
+    --bg: #eef1f6; --panel: #ffffff; --panel-2: #f4f7fb; --text: #16202b;
+    --muted: #687888; --border: #e2e8f0; --line: #eef2f7;
+    --accent: #2563eb; --accent-2: #1d4ed8; --accent-soft: #eaf1ff;
+    --danger: #dc2626; --ok: #16a34a; --warn: #b45309; --aurora: #dc2626;
+    --shadow: 0 1px 2px rgba(16,32,56,.06), 0 4px 16px rgba(16,32,56,.05);
+    --radius: 14px;
+  }
+  [data-theme="dark"] {
+    --bg: #0c1118; --panel: #151c26; --panel-2: #1b2531; --text: #e7eef6;
+    --muted: #95a6b8; --border: #28333f; --line: #222d39;
+    --accent: #5b9bff; --accent-2: #7db0ff; --accent-soft: #16263f;
+    --danger: #ff6b61; --ok: #45d483; --warn: #ffc04d; --aurora: #ff6b61;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35);
+  }
+  /* ---- Night: red-light mode -------------------------------------------
+     Dark adaptation takes ~20 minutes to build and about a second of white
+     screen to destroy. Astronomers have used red light for a century for
+     exactly this reason: rod cells are far less sensitive at 620-660 nm, so a
+     red interface stays readable without resetting the eye you are about to
+     put back on the sky. Everything here — text, chrome, even the map tiles —
+     is pushed into that band and dimmed. */
+  [data-theme="night"] {
+    --bg: #0a0000; --panel: #150404; --panel-2: #1e0707; --text: #ff8f7a;
+    --muted: #a85449; --border: #3d1512; --line: #2a0d0b;
+    --accent: #ff5c42; --accent-2: #ff7a63; --accent-soft: #2a0a06;
+    --danger: #ff4444; --ok: #ff9166; --warn: #ffab5e; --aurora: #ff4d4d;
+    --shadow: 0 1px 2px rgba(0,0,0,.6), 0 6px 20px rgba(0,0,0,.7);
+  }
+  /* Redshift the ENTIRE map, not just the tile pane.
+     Filtering only the tiles leaves the overlays — the aurora oval, the target
+     dots, the horizon rings — glowing in full-spectrum green and blue on top of
+     a red basemap, which wrecks exactly the dark adaptation the mode exists to
+     protect. The cost is that green and red targets become indistinguishable by
+     hue, so band is carried by SHAPE as well: a filled disc is the green
+     curtain, a hollow ring is the red top, and the horizon circles use
+     different dash patterns. Both stay readable in monochrome. */
+  [data-theme="night"] #map {
+    filter: grayscale(1) sepia(1) hue-rotate(-38deg) saturate(3.2) brightness(.62) contrast(1.12);
+  }
+  [data-theme="night"] .leaflet-container { background: #0a0000; }
+  [data-theme="night"] #map { border-color: var(--border); }
+  /* Leaflet's own chrome is white by default — invert it into the theme. */
+  [data-theme="night"] .leaflet-control-zoom a,
+  [data-theme="dark"]  .leaflet-control-zoom a {
+    background: var(--panel); color: var(--text); border-color: var(--border);
+  }
+  [data-theme="night"] .leaflet-control-attribution,
+  [data-theme="dark"]  .leaflet-control-attribution {
+    background: color-mix(in srgb, var(--panel) 82%, transparent) !important; color: var(--muted);
+  }
+  [data-theme="night"] .leaflet-control-attribution a,
+  [data-theme="dark"]  .leaflet-control-attribution a { color: var(--accent); }
+  [data-theme="dark"] .leaflet-container { background: #0c1118; }
+
+
+  /* --- Night hygiene ----------------------------------------------------
+     #map is filtered as a unit, but every other blue/green pixel in the chrome
+     has to be dealt with individually or the mode leaks: a single bright green
+     badge is enough to undo dark adaptation the rest of the page is protecting. */
+  .band-g { color: #22c55e; font-weight: 700; }
+  .band-r { color: #ef4444; font-weight: 700; }
+  [data-theme="night"] .band-g,
+  [data-theme="night"] .band-r { color: var(--warn); }
+  [data-theme="night"] .brand-badge {
+    background: linear-gradient(135deg, var(--accent), #8c1d13);
+    box-shadow: 0 2px 6px rgba(255,92,66,.3);
+  }
+  [data-theme="night"] .ovalramp {
+    background: linear-gradient(90deg, rgba(255,140,110,.12), rgba(255,120,90,.38),
+      rgba(255,100,70,.55), rgba(255,80,60,.72), rgba(255,60,60,.88));
+  }
+  /* Third-party badge art is full-spectrum; push it into the red band too. */
+  [data-theme="night"] header img {
+    filter: grayscale(1) sepia(1) hue-rotate(-38deg) saturate(2.6) brightness(.62);
+  }
+  [data-theme="dark"] header img { filter: brightness(.86); }
+  /* Emoji keep their own colours whatever the theme, so a yellow sun in the
+     theme picker is a small light leak. Shift the glyphs only — filtering the
+     button would take its background and pressed state with it. */
+  [data-theme="night"] .e {
+    filter: grayscale(1) sepia(1) hue-rotate(-38deg) saturate(3) brightness(.9);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 22px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20; box-shadow: 0 1px 2px rgba(16,32,56,.04); }
+  .brand-badge { width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto;
+    background: linear-gradient(135deg, var(--accent), #4f46e5); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
+    box-shadow: 0 2px 6px rgba(37,99,235,.4); }
+  header h1 { font-size: 16px; font-weight: 700; margin: 0; flex: 1; letter-spacing: -.01em; }
+  header .sub { color: var(--muted); font-size: 12px; font-weight: 500; }
+  header .ver { font-size: 12px; font-weight: 700; color: var(--muted); padding: 2px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 16%, transparent); vertical-align: middle; }
+
+  .wrap { max-width: 100%; margin: 0; padding: 18px 22px 84px; }
+  /* Settings on the left as a tight masonry; map + log pinned on the right.
+     Capped + centered so ultrawide monitors don't leave a huge middle gap. */
+  .layout { display: flex; gap: 18px; align-items: flex-start; max-width: 1640px; margin: 0 auto; }
+  .cards { flex: 1 1 auto; min-width: 0; column-width: 330px; column-gap: 18px; }
+  .cards > .card { break-inside: avoid; -webkit-column-break-inside: avoid;
+    display: inline-block; width: 100%; margin: 0 0 18px; }
+  .monitor { flex: 0 0 540px; position: sticky; top: 62px; display: flex; flex-direction: column; gap: 18px; }
+  .monitor > .card { margin: 0; }
+  .monitor #map { height: 380px; }
+  @media (max-width: 1180px) {
+    .layout { flex-direction: column; }
+    .monitor { position: static; flex: 1 1 auto; width: 100%; }
+  }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 18px 20px; box-shadow: var(--shadow); }
+  .card h2 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); margin: 0 0 16px; padding-bottom: 11px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px; }
+  .infobtn { flex: 0 0 auto; width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--accent); font: italic 700 11px Georgia, serif; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1;
+    text-transform: none; transition: .15s; }
+  .infobtn:hover { background: var(--accent); color: #fff; border-color: var(--accent); transform: scale(1.1); }
+  .cardinfo { display: none; background: var(--accent-soft);
+    border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
+    padding: 11px 13px; margin: 0 0 16px; font-size: 12.5px; line-height: 1.6; color: var(--text); }
+  .cardinfo.open { display: block; }
+  .cardinfo b { color: var(--text); font-weight: 600; }
+  .cardinfo p { margin: 6px 0; }
+  .cardinfo ul { margin: 6px 0; padding-left: 18px; }
+  .cardinfo li { margin: 3px 0; }
+  .cardinfo code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; font-size: 11.5px; }
+
+  label { display: block; font-size: 11px; font-weight: 600; color: var(--muted);
+    margin: 12px 0 5px; letter-spacing: .02em; }
+  input, select, textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--border);
+    border-radius: 9px; background: var(--panel-2); color: var(--text); font-size: 13.5px;
+    box-sizing: border-box; font-family: inherit; transition: border-color .12s, box-shadow .12s, background .12s; }
+  input::placeholder, textarea::placeholder { color: var(--muted); opacity: .65; }
+  input:hover, select:hover, textarea:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+  textarea { resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); background: var(--panel); }
+  select { appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23687888' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>");
+    background-repeat: no-repeat; background-position: right 11px center; padding-right: 30px; cursor: pointer; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+  .check input { width: auto; accent-color: var(--accent); }
+
+  .btn { border: 0; border-radius: 9px; padding: 10px 16px; font-size: 13.5px; font-weight: 600;
+    cursor: pointer; background: var(--accent); color: #fff; transition: .14s; letter-spacing: .01em; }
+  .btn:hover { background: var(--accent-2); box-shadow: 0 3px 10px rgba(37,99,235,.3); }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { background: var(--panel); color: var(--accent); border: 1px solid var(--border); }
+  .btn.ghost:hover { background: var(--accent-soft); border-color: var(--accent); box-shadow: none; }
+  .btn.sm { padding: 7px 12px; font-size: 12.5px; }
+
+  .bar { position: fixed; bottom: 0; left: 0; right: 0; background: color-mix(in srgb, var(--panel) 92%, transparent);
+    backdrop-filter: blur(8px); border-top: 1px solid var(--border); padding: 12px 22px; display: flex; gap: 10px;
+    align-items: center; z-index: 20; box-shadow: 0 -2px 12px rgba(16,32,56,.06); }
+  .bar .msg { flex: 1; font-size: 13px; color: var(--muted); font-weight: 500; }
+
+  .pill { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .03em; }
+  .pill.on { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .pill.off { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+  /* Aurora-oval legend ramp, drawn from the same stops the canvas overlay uses. */
+  .ovalramp { display:inline-block; width:74px; height:9px; border-radius:5px; vertical-align:middle;
+    background: linear-gradient(90deg, rgba(0,255,140,.10), rgba(0,255,140,.45), rgba(180,255,60,.65), rgba(255,190,40,.78), rgba(255,70,70,.9));
+    border:1px solid var(--border); margin:0 5px; }
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--panel-2); }
+  th { color: var(--muted); font-weight: 700; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; }
+
+  pre { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 12px; max-height: 220px; overflow-y: auto; overflow-x: hidden; font-size: 12px; margin: 0;
+    white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; line-height: 1.5; }
+  .compass-wrap { display: flex; justify-content: center; }
+  .status-line { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+  .status-line > span { background: var(--panel-2); border: 1px solid var(--line);
+    padding: 5px 10px; border-radius: 8px; color: var(--muted); }
+  .status-line b { color: var(--text); font-weight: 700; }
+  /* Theme picker: all three modes visible, rather than one cycling button.
+     A cycling control hides two thirds of what it offers — you cannot tell
+     Night exists until you have clicked past it, and stepping back means going
+     forward twice. Three buttons cost about 90px and remove both problems. */
+  .themeseg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px;
+    overflow: hidden; background: var(--panel-2); }
+  .themeseg button { border: 0; background: transparent; color: var(--muted); cursor: pointer;
+    font: 600 12px/1.4 inherit; padding: 6px 12px; display: inline-flex; align-items: center;
+    gap: 5px; transition: .14s; }
+  .themeseg button + button { border-left: 1px solid var(--border); }
+  .themeseg button:hover { background: var(--accent-soft); color: var(--accent); }
+  .themeseg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  [data-theme="night"] .themeseg button[aria-pressed="true"] { color: #1a0503; }
+  @media (max-width: 1100px) { .themeseg button .t { display: none; } .themeseg button { padding: 6px 9px; } }
+
+  .switch { cursor: pointer; border: 1px solid var(--border); background: var(--panel-2);
+    border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600; color: var(--text); transition: .14s; }
+  .switch:hover { border-color: var(--accent); }
+
+  /* Segmented control (targeting mode) — all options visible in a row. */
+  .segmented { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .seg { flex: 1 1 160px; text-align: left; cursor: pointer; border: 1px solid var(--border);
+    background: var(--panel-2); border-radius: 10px; padding: 10px 12px; color: var(--text);
+    transition: .14s; font-family: inherit; }
+  .seg:hover { border-color: var(--accent); }
+  .seg.active { border-color: var(--accent); background: var(--accent-soft);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent) inset; }
+  .seg .seg-t { display: block; font-weight: 700; font-size: 13px; }
+  .seg .seg-d { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .seg.active .seg-t { color: var(--accent); }
+
+  /* Emphasis for the strongest / followed aurora dot. */
+  @keyframes auroraPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(217,52,43,.65); }
+    70%  { box-shadow: 0 0 0 12px rgba(217,52,43,0); }
+    100% { box-shadow: 0 0 0 0 rgba(217,52,43,0); }
+  }
+  .aurora-active { animation: auroraPulse 1.6s ease-out infinite; }
+
+  /* Tropical-cyclone marker: a slowly spinning 🌀 with a cyan halo. */
+  @keyframes tcSpin { to { transform: rotate(360deg); } }
+  .tc-marker { display:flex; align-items:center; justify-content:center; line-height:1;
+    font-size:20px; border-radius:50%; background:rgba(8,145,178,.18);
+    border:2px solid #0891b2; box-shadow:0 0 8px rgba(8,145,178,.6);
+    animation: tcSpin 6s linear infinite; }
+  .tc-marker.tc-active { font-size:24px; border-width:3px; box-shadow:0 0 12px rgba(8,145,178,.9);
+    animation: tcSpin 3s linear infinite; }
+
+  /* CamSwitcher view rows — clean bordered mini-panels with a color accent. */
+  .csrow { display: grid; grid-template-columns: auto 78px 1fr; gap: 10px; align-items: end;
+    background: var(--panel-2); border: 1px solid var(--border); border-left-width: 4px;
+    border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .csrow .csswatch { width: 12px; height: 12px; border-radius: 3px; align-self: center; }
+  .csrow label { margin-top: 0; }
+  .csrow input, .csrow select { font-size: 12.5px; padding: 7px 9px; }
+  .csrow .csurl { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; margin-top: 5px; }
+  @media (max-width: 460px) { .csrow { grid-template-columns: auto 1fr; } .csrow .csbear { grid-column: 2; } }
+
+  /* ── Hide-settings mode: drop the settings column, let the monitor go wide ── */
+  .layout.settings-hidden .cards { display: none; }
+  .layout.settings-hidden .monitor { position: static; flex: 1 1 auto; width: 100%; }
+  .layout.settings-hidden .monitor #map { height: calc(100vh - 220px); min-height: 420px; }
+
+  /* ── Full-window map mode: the map card covers the whole viewport ── */
+  body.map-full { overflow: hidden; }
+  body.map-full header { position: relative; z-index: 60; }
+  body.map-full #mapCard {
+    position: fixed; inset: var(--hdr, 56px) 0 0 0; z-index: 50; margin: 0; border-radius: 0;
+    display: flex; flex-direction: column; padding: 12px 16px 14px; overflow: auto; }
+  body.map-full #mapCard .cardinfo,
+  body.map-full #mapCard #presetTable { display: none; }
+  body.map-full #mapCard #map { flex: 1 1 auto; height: auto !important; min-height: 0; }
+  /* Hide everything except the map card while full-window. */
+  body.map-full .wrap > .layout > .cards > .card:not(#mapCard),
+  body.map-full .monitor > .card:not(#mapCard),
+  body.map-full .bar { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand-badge" aria-hidden="true">✦</span>
+  <h1>Aurora Chaser <span id="verBadge" class="ver">v…</span> <span class="sub">— aims at the aurora, and knows when not to</span></h1>
+  <span id="runPill" class="pill off">…</span>
+  <button id="settingsToggle" class="switch" type="button" title="Hide the settings column for a wider map">⮜ Hide settings</button>
+  <button id="mapFullToggle" class="switch" type="button" title="Open the live map full-window for manual aurora tracking">⛶ Map view</button>
+  <a class="switch" href="https://www.swpc.noaa.gov/products/aurora-30-minute-forecast" target="_blank" rel="noopener" title="NOAA SWPC 30-minute aurora forecast" style="text-decoration:none">↗ SWPC</a>
+  <a href="https://ko-fi.com/K3K6RR4LY" target="_blank" rel="noopener" title="Buy me a coffee on Ko-fi" style="display:inline-flex;align-items:center">
+    <img height="36" style="border:0;height:36px;display:block" src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" alt="Buy Me a Coffee at ko-fi.com" /></a>
+  <div class="themeseg" id="themeSeg" role="group" aria-label="Colour theme"><button type="button" data-t="dark" aria-pressed="true"><span class="e">🌙</span><span class="t">Dark</span></button><button type="button" data-t="night" aria-pressed="false"><span class="e">🔴</span><span class="t">Night</span></button><button type="button" data-t="light" aria-pressed="false"><span class="e">☀️</span><span class="t">Light</span></button></div>
+</header>
+
+<div class="wrap">
+  <div class="layout">
+   <div class="cards">
+
+    <div class="card">
+      <h2>Camera connection <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>How Aurora Chaser reaches your camera. <b>Local</b>: enter the camera IP, user and password (modern Axis cameras use digest auth, handled automatically). <b>Cloud</b>: tick "Use CamStreamer Cloud" and paste the device-connect.net URL + access token instead — useful when the camera isn't on your LAN.</p>
+        <p><b>Protocol &amp; port</b>: choose HTTP or HTTPS. Leave the port blank/0 to use the protocol default (80 for HTTP, 443 for HTTPS), or set a custom port if your camera listens elsewhere. HTTPS accepts self-signed / untrusted certificates, which is the usual case for Axis cameras on a LAN.</p>
+        <p><b>PTZ camera channel</b> selects which video channel / view area the PTZ preset commands target (1 for most cameras).</p>
+      </div>
+      <div class="check"><input type="checkbox" id="enabled"><label for="enabled" style="margin:0">App enabled</label></div>
+      <label>Camera IP</label><input id="camera_ip" />
+      <div class="row3">
+        <div><label>Protocol</label>
+          <select id="camera_protocol">
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+          </select>
+        </div>
+        <div><label>Port</label><input id="camera_port" type="number" min="0" max="65535" placeholder="auto" /></div>
+        <div style="display:flex;align-items:flex-end"><span id="portHint" class="hint" style="margin:0 0 8px"></span></div>
+      </div>
+      <div class="row">
+        <div><label>User</label><input id="camera_user" /></div>
+        <div><label>Password</label><input id="camera_pass" type="password" /></div>
+      </div>
+      <div class="check"><input type="checkbox" id="use_cloud"><label for="use_cloud" style="margin:0">Use CamStreamer Cloud access</label></div>
+      <label>Cloud URL</label><input id="cloud_url" placeholder="https://...device-connect.net/..." />
+      <label>Device access token</label><input id="device_access_token" />
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+        <button class="btn sm" id="fetchPresetsBtn" type="button">⟳ Fetch view areas &amp; presets</button>
+        <span id="presetFetchMsg" class="hint" style="margin-left:8px"></span>
+        <div id="viewAreaWrap" style="display:none;margin-top:10px">
+          <label>View area (PTZ channel)</label>
+          <select id="viewarea_select"></select>
+          <div id="presetList" class="hint" style="margin-top:8px"></div>
+          <p class="hint">Choosing a view area fills the PTZ channel, preset count and first preset # below.</p>
+        </div>
+        <label style="margin-top:10px">PTZ camera channel</label><input id="ptz_channel" type="number" min="1" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Camera location <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>The geographic spot where the camera is mounted. This is the <b>origin point</b> from which the app measures the compass <b>bearing</b> (direction), distance and apparent elevation of each aurora cell. Latitude matters more here than in any storm app: it decides whether the oval is overhead, on the northern horizon, or out of reach entirely. Set it as precisely as you can — use the Quick-select for a known site or type exact latitude/longitude.</p>
+        <p>Bearings are degrees clockwise from north: 0°=N, 90°=E, 180°=S, 270°=W.</p>
+      </div>
+      <label>Quick select (Axis Experience Centers & CamStreamer offices)</label>
+      <select id="location_preset"><option value="">— pick a location —</option></select>
+      <label>Location name</label><input id="location_name" />
+      <div class="row">
+        <div><label>Latitude</label><input id="latitude" type="number" step="0.0001" /></div>
+        <div><label>Longitude</label><input id="longitude" type="number" step="0.0001" /></div>
+      </div>
+      <p class="hint">The exact spot the camera is mounted. Aurora bearings and elevations are computed from here.</p>
+    </div>
+
+    <div class="card">
+      <h2>Preset coverage <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>How the camera is aimed at the aurora. Note the defaults differ from a storm app: coverage is a 180° arc centred on north, because for most of the inhabited world the aurora lives in the northern half of the sky.</p>
+        <ul>
+          <li><b>PTZ presets on one view area</b> — for a single PTZ camera. You spread N presets around the compass; the app sends the camera to the preset nearest the aurora's bearing.</li>
+          <li><b>CamSwitcher views</b> — switch between different cameras/view areas you set up in CamSwitcher. Give each view the direction it faces; the app activates the view pointing nearest the aurora.</li>
+        </ul>
+        <p><b>Coverage 360°</b> = full circle. <b>180°</b> = a one-sided arc (use when the camera/site only sees one half, e.g. coast or wall behind). <b>Arc-center bearing</b> is the direction the middle of that arc points.</p>
+        <p><b>Home preset/view</b> is where it parks when nothing exceeds the score threshold — which, for aurora, is most nights. Set it to your best default scene (0 = stay put).</p>
+      </div>
+      <label>Targeting mode</label>
+      <input type="hidden" id="target_mode" />
+      <div class="segmented" id="modeSeg">
+        <button type="button" class="seg" data-val="presets">
+          <span class="seg-t">PTZ presets</span><span class="seg-d">rotate presets on one view area</span></button>
+        <button type="button" class="seg" data-val="camswitcher">
+          <span class="seg-t">CamSwitcher views</span><span class="seg-d">switch view / camera per direction</span></button>
+        <button type="button" class="seg" data-val="ptztrack">
+          <span class="seg-t">PTZ tracking</span><span class="seg-d">continuous pan / tilt / zoom</span></button>
+      </div>
+      <div id="ptzModeBox" style="display:none;margin-top:8px">
+        <div class="row">
+          <div><label>Camera faces this bearing at pan 0 (°)</label><input id="ptz_ref_bearing" type="number" min="0" max="359" /></div>
+          <div><label>Fixed tilt (°, 0 = horizon)</label><input id="ptz_tilt" type="number" step="1" /></div>
+        </div>
+        <div class="check"><input type="checkbox" id="ptz_tilt_auto"><label for="ptz_tilt_auto" style="margin:0">Auto tilt to the aurora's computed elevation (recommended)</label></div>
+        <div class="row">
+          <div><label>Tilt offset (°, negative keeps horizon in frame)</label><input id="ptz_tilt_offset" type="number" step="1" min="-30" max="30" /></div>
+          <div></div>
+        </div>
+        <div class="row">
+          <div><label>Pan left reach (°, counter-clockwise)</label><input id="ptz_arc_left_deg" type="number" min="0" max="180" /></div>
+          <div><label>Pan right reach (°, clockwise)</label><input id="ptz_arc_right_deg" type="number" min="0" max="180" /></div>
+        </div>
+        <div class="row3">
+          <div><label>Zoom near (%)</label><input id="ptz_zoom_min_pct" type="number" min="0" max="100" /></div>
+          <div><label>Zoom far (%)</label><input id="ptz_zoom_max_pct" type="number" min="0" max="100" /></div>
+          <div style="display:flex;align-items:flex-end"><label class="check" style="margin:0"><input type="checkbox" id="ptz_pan_flip" style="width:auto;margin-right:6px">Flip pan</label></div>
+        </div>
+        <button class="btn sm ghost" id="readPtzBtn" type="button" style="margin-top:8px">⊕ Read current camera position</button>
+        <span id="ptzPosMsg" class="hint" style="margin-left:8px"></span>
+        <p class="hint">The camera moves to <code>pan = aurora bearing − reference</code> and tilts to the <b>computed apparent elevation</b> of the curtain — a target 600 km away at 110 km altitude sits about 8° up, one overhead sits at 40°+, and the app knows which. Zoom stays wide by default; aurora fills the sky and zooming into it is almost always a mistake. Uses the PTZ channel set under Camera connection. Tick "Flip pan" if it turns the wrong way.<br><b>Pan reach</b> limits how far the camera swings from its pan-0 bearing: e.g. facing North with 90° left + 120° right covers W→ESE and ignores aurora behind those edges. Set both to 180 for a full 360° camera. "Left" is counter-clockwise (West when facing North), "right" is clockwise (East). These geographic limits don't change with "Flip pan".</p>
+      </div>
+      <div id="viewareaModeBox" style="display:none;margin-top:8px">
+        <div style="margin-bottom:8px">
+          <button class="btn sm" id="fetchPlaylistsBtn" type="button">⟳ Fetch CamSwitcher playlists</button>
+          <span id="csFetchMsg" class="hint" style="margin-left:8px"></span>
+        </div>
+        <div class="row">
+          <div>
+            <label>Number of views</label>
+            <select id="cs_view_count">
+              <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+            </select>
+          </div>
+          <div>
+            <label>Home view (nothing visible — optional)</label>
+            <select class="cspick" id="cs_home_pick" data-target="cs_home_url" data-name="cs_home_name" style="display:none;margin-bottom:4px"><option value="">— pick from camera —</option></select>
+            <input id="cs_home_url" placeholder="full URL or playlist_name; blank = hold" />
+            <input type="hidden" id="cs_home_name" />
+          </div>
+        </div>
+        <div id="csViewRows" style="margin-top:6px"></div>
+        <p class="hint">For each view: the compass bearing it faces, and the full CamSwitcher <code>playlist_switch.cgi</code> URL (or just the <code>playlist_name</code>). The aurora's direction picks the view with the nearest bearing. Each view has a color shown on the map.</p>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label>Coverage</label>
+          <select id="coverage_deg">
+            <option value="360">360° — full circle</option>
+            <option value="180">180° — one-sided arc</option>
+          </select>
+        </div>
+        <div><label id="centerLabel">North offset (°)</label><input id="center_bearing_deg" type="number" min="0" max="359" /></div>
+      </div>
+
+      <div id="customGeomBox" style="margin-top:12px">
+        <label class="check" style="margin:0"><input type="checkbox" id="custom_geometry" style="width:auto;margin-right:8px">
+          <b>Custom preset geometry</b> — set each preset's own bearing &amp; width (°)</label>
+        <p class="hint" id="customGeomHint" style="margin-top:6px">Each preset/view uses its own facing bearing and field-of-view width (they can differ, e.g. 40°, 60°). A target is followed only if it falls inside some preset's width; the nearest-facing preset is chosen. The 180°/360° even-tiling is ignored in this mode.</p>
+      </div>
+
+      <div id="ptzPresetBox" style="display:none;margin-top:8px">
+        <div style="margin-bottom:8px">
+          <button class="btn sm" id="fetchPresetsBtn2" type="button">⟳ Fetch PTZ presets</button>
+          <span id="ppFetchMsg" class="hint" style="margin-left:8px"></span>
+        </div>
+        <div class="row">
+          <div><label>Number of presets (max 8)</label>
+            <select id="pp_count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+          <div><label>Home preset (nothing visible, 0 = hold)</label><input id="home_preset" type="number" min="0" /></div>
+        </div>
+        <div id="ppRows" style="margin-top:6px"></div>
+        <p class="hint">Choose a view area & fetch (above or here), then assign a camera preset and the bearing it faces to each slot. The aurora's direction picks the nearest preset. Each has a color on the map.</p>
+      </div>
+
+      <p class="hint" id="coverageHint"></p>
+    </div>
+
+    <div class="card" id="mapCard">
+      <h2>Map preview — camera, coverage & aurora <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>The <b>aurora oval</b> is drawn straight from the OVATION grid the app aims by — the same 65,160 cells, filtered to what is near you. Brightness follows probability, so you can watch the oval expand equatorward during a storm rather than inferring it from a number.</p>
+        <p>The two dashed <b>horizon rings</b> make the physics visible: aurora is 110–230 km up, so it clears the horizon from ~1,175 km (green) and ~1,687 km (red top). Oval sitting outside the outer ring is real, and invisible from here.</p>
+        <p>A live picture of the setup. The pin is the camera, the ring is the search radius, and the coloured wedges are each view/preset sector. Dots are OVATION cells the app judges <i>visible from here</i> — <b class="band-g">filled green</b> for the 557.7 nm curtain, <b class="band-r">hollow red</b> for cells where only the 630 nm top clears the horizon. The largest dot is what drives the switch.</p>
+        <p><b>Precipitation radar</b> overlays RainViewer rain/snow. It is a rough proxy for thick cloud: where it is raining, you are not photographing anything. The app's own cloud gate uses Open-Meteo cloud-cover forecasts rather than radar, so the two will not always agree — radar shows precipitation, not the thin overcast that also ruins a shot.</p>
+      </div>
+      <div class="check" style="justify-content:flex-start;gap:16px;flex-wrap:wrap">
+        <span><input type="checkbox" id="oval_toggle" checked><label for="oval_toggle" style="margin:0;display:inline">Aurora oval</label></span>
+        <span class="hint" id="ovalInfo" style="margin:0">—</span>
+        <span><input type="checkbox" id="radar_toggle"><label for="radar_toggle" style="margin:0;display:inline">Precipitation radar</label></span>
+        <span><input type="checkbox" id="manual_toggle"><label for="manual_toggle" style="margin:0;display:inline">Manual pick (click a red dot)</label></span>
+        <button class="btn sm ghost" id="recenterBtn" type="button">Recenter</button>
+        <span id="manualHint" class="hint" style="margin:0"></span>
+      </div>
+      <div id="map" style="height:300px;border-radius:10px;border:1px solid var(--border);margin:8px 0;overflow:hidden"></div>
+      <div class="compass-wrap" id="compassFallback" style="display:none"><canvas id="compass" width="240" height="240"></canvas></div>
+      <p class="hint"><b>Aurora oval</b> <span class="ovalramp"></span> = live OVATION probability, 5% → 90%+. Pin = camera · solid ring = search radius · coloured wedges = each view/preset sector · <b class="band-g">filled green dot</b> / <b class="band-r">hollow red ring</b> = the ranked targets the app is choosing between (filled = 557.7 nm curtain, hollow = 630 nm top only — shape, not just colour, so it survives night mode). The two dashed rings are the <b>horizon limits</b>: inside the inner one the green curtain is above your horizon, between them only the red top is, and beyond the outer one the aurora is below the horizon however bright the oval looks. Map © OpenStreetMap, tiles © CARTO.</p>
+      <table id="presetTable"><thead><tr><th>Preset #</th><th>Center bearing</th><th>Direction</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>Aurora detection <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>Every scan pulls the <b>NOAA SWPC OVATION</b> nowcast — a global 1°×1° grid of "probability of visible aurora", valid roughly 30 minutes ahead. The app keeps the cells you could actually see from the camera and aims at the strongest one.</p>
+        <p><b>Search radius</b> — how far out to look. Much larger than a storm app needs: aurora sits ~110 km up, so it clears the horizon from over 1000 km away. Shrinking this hides real targets rather than sharpening them.</p>
+        <p><b>Minimum probability</b> — ignore grid cells below this percentage. <b>Minimum elevation</b> — ignore curtains lower than this above the horizon; at 0–1° they are technically visible but rarely photographable.</p>
+        <p><b>Arc clustering</b> — OVATION is noisy at single-cell level. Cells within this many degrees of each other are merged into one arc so the bearing does not jitter between scans.</p>
+        <p><b>Red aurora (630 nm)</b> — the red emission sits at 200–400 km, far higher than the green curtain, so it clears the horizon from ~1650 km rather than ~1130 km. This is what people in Czechia, Poland and southern Germany photographed during the May 2024 storm: the top of a curtain hundreds of kilometres north. <b>Leave this on for any camera below about 60°N</b> — without it those nights register as "nothing happening".</p>
+      </div>
+      <label>Units</label>
+      <select id="unit_system">
+        <option value="metric">Metric — kilometres (km)</option>
+        <option value="imperial">Imperial — miles (mi)</option>
+      </select>
+      <div class="row3">
+        <div><label id="radiusLabel">Search radius (km)</label><input id="scan_radius_km" type="number" min="50" max="1700" /></div>
+        <div><label>Min. probability (%)</label><input id="min_probability" type="number" min="1" max="100" /></div>
+        <div><label>Min. elevation (°)</label><input id="min_elevation_deg" type="number" min="0" max="45" step="0.5" /></div>
+      </div>
+      <div class="row">
+        <div><label>Arc clustering (°)</label><input id="cluster_deg" type="number" min="5" max="60" /></div>
+        <div><label>Score threshold (0–1)</label><input id="score_threshold" type="number" min="0" max="1" step="0.01" /></div>
+      </div>
+      <div class="check"><input type="checkbox" id="red_aurora_enabled"><label for="red_aurora_enabled" style="margin:0">Count red 630&nbsp;nm aurora (essential below ~60°N)</label></div>
+      <p class="hint">Source: <a href="https://services.swpc.noaa.gov/json/ovation_aurora_latest.json" target="_blank" rel="noopener">NOAA SWPC OVATION</a> · regenerated every ~5&nbsp;min · grid valid <b id="st_valid">—</b></p>
+    </div>
+
+    <div class="card">
+      <h2>Darkness &amp; Moon <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>Aurora activity is necessary but not sufficient. These gates are pure astronomy — no API, no network — and they multiply the score directly, so a bright oval in daylight correctly scores zero.</p>
+        <p><b>Twilight thresholds</b> — solar elevation where aurora starts to become visible (default −6°, civil twilight) and where darkness is complete (default −15°). The score ramps linearly between them, because twilight really does fade the aurora in gradually.</p>
+        <p><b>Moon penalty</b> — worst-case score reduction from a full Moon high in the sky. A full Moon near the zenith washes out all but the strongest displays; the same Moon below the horizon costs nothing, and the app accounts for both phase and altitude.</p>
+        <p><b>Polar day</b> is handled: above the Arctic Circle in summer the Sun never sets, the gate stays shut, and the status panel says so instead of pretending.</p>
+        <p><b>Ignore darkness</b> is for bench-testing the camera in daylight. It is not a production mode.</p>
+      </div>
+      <div class="row">
+        <div><label>Aurora visible below sun elev. (°)</label><input id="dark_start_deg" type="number" min="-18" max="0" step="0.5" /></div>
+        <div><label>Full darkness below (°)</label><input id="dark_full_deg" type="number" min="-25" max="-6" step="0.5" /></div>
+      </div>
+      <label>Moon penalty (0–1)</label><input id="moon_penalty" type="number" min="0" max="1" step="0.05" />
+      <div class="check"><input type="checkbox" id="ignore_darkness"><label for="ignore_darkness" style="margin:0">Ignore darkness (bench testing only)</label></div>
+      <p class="hint">Sun: <b id="st_sun">—</b> · Moon: <b id="st_moon">—</b> · Next darkness: <b id="st_nextdark">—</b></p>
+    </div>
+
+    <div class="card">
+      <h2>Cloud cover <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>The gate that decides whether any of the space weather matters. Cloud is sampled at the camera <i>and</i> along each candidate sightline, and the worse of the two is used — what blocks a low northern curtain is cloud out towards the horizon, not cloud overhead.</p>
+        <p><b>Sightline probe distance</b> — how far along each bearing to sample. 100–150 km suits a low target; reduce it if your horizon is close.</p>
+        <p>Low cloud is treated as opaque, mid cloud nearly so, and high cirrus only lightly penalised — thin cirrus dims an aurora but rarely hides it. If the weather API is unreachable the gate opens rather than closes: refusing to chase because Open-Meteo is down would be the wrong failure mode.</p>
+        <p><b>Open-Meteo's free tier is non-commercial only.</b> Set an API key for commercial deployments; the app then uses the customer endpoint.</p>
+      </div>
+      <div class="check"><input type="checkbox" id="cloud_enabled"><label for="cloud_enabled" style="margin:0">Gate on cloud cover (Open-Meteo)</label></div>
+      <label>Sightline probe distance (km)</label><input id="cloud_probe_km" type="number" min="10" max="500" />
+      <label>Open-Meteo API key (optional, commercial use)</label><input id="om_api_key" placeholder="leave blank for the free non-commercial tier" />
+      <p class="hint">Source: open-meteo.com · free tier is non-commercial use only.</p>
+    </div>
+
+    <div class="card">
+      <h2>Space weather — Kp &amp; solar wind <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>Two clocks, two purposes.</p>
+        <p><b>Kp</b> is a 3-hourly planetary index published <i>after</i> the fact, plus a 3-day forecast. Good for "is tonight worth driving out for", useless as a trigger — an app that only watches Kp is always reporting the past.</p>
+        <p><b>Solar wind Bz</b> is measured at the L1 point, about 1.5 million km upstream, which buys 30–60 minutes of genuine warning. A southward (negative) Bz couples the solar wind to Earth's field and the oval expands within the hour; a northward Bz can sit on a 700 km/s stream and produce nothing at all.</p>
+        <p><b>Surge weight</b> — how strongly a southward Bz boosts the score above what the OVATION grid alone suggests. It exists because the grid is already 30 minutes old by the time you read it.</p>
+        <p><b>Kp fallback</b> — if the OVATION grid is unreachable and Kp is at least this value, the app aims poleward at the modelled oval boundary rather than doing nothing. A recently cached real grid always takes precedence over this guess.</p>
+      </div>
+      <label>Surge weight (0–1)</label><input id="surge_weight" type="number" min="0" max="1" step="0.05" />
+      <div class="row">
+        <div><label>Kp fallback threshold</label><input id="kp_fallback_threshold" type="number" min="0" max="9" step="0.5" /></div>
+        <div><label>Kp alert threshold</label><input id="kp_alert_threshold" type="number" min="0" max="9" step="0.5" /></div>
+      </div>
+      <p class="hint">Sources: services.swpc.noaa.gov — OVATION, planetary Kp, real-time solar wind (IMAP/ACE at L1).</p>
+    </div>
+
+    <div class="card">
+      <h2>AuroraWatch UK (optional) <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>Everything else in this app is a model or a satellite measurement 1.5 million km upstream. This is the only source that measures the geomagnetic field <i>on the ground</i>, from magnetometers run by Lancaster University. When it registers a large hourly range, something is genuinely happening now — no propagation delay, no model assumption.</p>
+        <p>It has no direction, so it can raise confidence but cannot aim the camera. Coverage is the UK and, loosely, northwest Europe; outside roughly 45–70°N / 15°W–30°E it is ignored entirely. A green status never penalises — the station may simply be far from your camera, and absence of evidence is not evidence of absence.</p>
+      </div>
+      <div class="check"><input type="checkbox" id="aurorawatch_enabled"><label for="aurorawatch_enabled" style="margin:0">Use AuroraWatch UK as corroborating ground truth</label></div>
+      <p class="hint">Source: <a href="https://aurorawatch.lancs.ac.uk/" target="_blank" rel="noopener">aurorawatch.lancs.ac.uk</a> · updates every ~3&nbsp;min · status: <b id="st_watch">—</b></p>
+    </div>
+
+    <div class="card">
+      <h2>Timing & smoothing <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>Controls how often it looks and how eagerly it moves. Aurora rewards patience more than storms do — a curtain that fades for two minutes is usually still there.</p>
+        <ul>
+          <li><b>Scan interval</b> — minutes between checks. The OVATION grid is regenerated every ~5 min, so scanning faster than that only burns bandwidth without learning anything new.</li>
+          <li><b>Min dwell</b> — minimum time to stay on a view before a routine switch, so the camera doesn't flip back and forth constantly.</li>
+          <li><b>Hysteresis</b> — how far (degrees) the target must move past a sector edge before switching. Aurora arcs drift and brighten unevenly, so without this the camera would chase noise all night.</li>
+          <li><b>Switch margin</b> — an override: if a clearly stronger target appears in another sector (this much stronger, e.g. 0.25 = 25%), the camera switches immediately without waiting out the dwell — useful when a substorm breaks out to one side.</li>
+        </ul>
+      </div>
+      <div class="row3">
+        <div><label>Scan interval (min)</label><input id="update_interval_min" type="number" min="1" /></div>
+        <div><label>Min dwell (min)</label><input id="dwell_min" type="number" min="0" /></div>
+        <div><label>Hysteresis (°)</label><input id="hysteresis_deg" type="number" min="0" max="90" /></div>
+      </div>
+      <label>Switch margin (stronger-target override)</label><input id="switch_margin" type="number" step="0.05" min="0" />
+      <p class="hint">Re-checks every "scan interval" minutes. Dwell + hysteresis stop jitter between adjacent presets; but a target this much stronger (0.25 = 25%) in another sector overrides the dwell and switches immediately.</p>
+    </div>
+
+    <div class="card">
+      <h2>CamOverlay InfoTicker (optional) <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>Optionally burn a live status line onto the video via CamOverlay's InfoTicker. Enter the InfoTicker <b>service ID</b> from your CamOverlay config, then write a template using these variables: <code>{status}</code>, <code>{bearing}</code>, <code>{compass}</code>, <code>{distance}</code>, <code>{probability}</code>, <code>{elevation}</code>, <code>{band}</code>, <code>{kp}</code>, <code>{bz}</code>, <code>{cloud}</code>, <code>{moon}</code>, <code>{preset}</code>, <code>{location}</code>, <code>{time}</code>. Leave disabled if you don't use CamOverlay.</p>
+      </div>
+      <div class="check"><input type="checkbox" id="overlay_enabled"><label for="overlay_enabled" style="margin:0">Show live status on overlay</label></div>
+      <label>InfoTicker service ID</label><input id="infoticker_service_id" type="number" min="1" />
+      <label>Template</label><input id="infoticker_template" />
+      <p class="hint">Vars: {status} {bearing} {compass} {distance} {dist_unit} {probability} {elevation} {band} {kp} {bz} {cloud} {moon} {preset} {location} {time}</p>
+    </div>
+
+    <div class="card">
+      <h2>CamOverlay Custom Graphics (optional) <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>Push each value to a field of a CamOverlay <b>Custom Graphics</b> service (so you can design a styled widget instead of a scrolling line). Enter the service ID, then the <b>field name</b> for each variable you want shown (e.g. <code>field1</code>, <code>field2</code>…). Leave a field blank to skip it. Field names must match those defined in your CamOverlay Custom Graphics layout.</p>
+      </div>
+      <div class="check"><input type="checkbox" id="cg_enabled"><label for="cg_enabled" style="margin:0">Send values to Custom Graphics</label></div>
+      <label>Custom Graphics service ID</label><input id="cg_service_id" type="number" min="1" />
+      <div class="row">
+        <div><label>Status → field</label><input id="cg_field_status" placeholder="field1" /></div>
+        <div><label>Bearing → field</label><input id="cg_field_bearing" placeholder="field2" /></div>
+      </div>
+      <div class="row">
+        <div><label>Compass → field</label><input id="cg_field_compass" placeholder="field3" /></div>
+        <div><label>Distance → field</label><input id="cg_field_distance" placeholder="field4" /></div>
+      </div>
+      <div class="row">
+        <div><label>Dist. unit → field</label><input id="cg_field_dist_unit" placeholder="field5" /></div>
+        <div><label>Probability % → field</label><input id="cg_field_probability" placeholder="field6" /></div>
+      </div>
+      <div class="row">
+        <div><label>Elevation ° → field</label><input id="cg_field_elevation" placeholder="field7" /></div>
+        <div><label>Band (GREEN/RED) → field</label><input id="cg_field_band" placeholder="field8" /></div>
+      </div>
+      <div class="row">
+        <div><label>Kp → field</label><input id="cg_field_kp" placeholder="field9" /></div>
+        <div><label>Bz (nT) → field</label><input id="cg_field_bz" placeholder="field10" /></div>
+      </div>
+      <div class="row">
+        <div><label>Cloud → field</label><input id="cg_field_cloud" placeholder="field11" /></div>
+        <div><label>Moon → field</label><input id="cg_field_moon" placeholder="field12" /></div>
+      </div>
+      <div class="row">
+        <div><label>Preset → field</label><input id="cg_field_preset" placeholder="field13" /></div>
+        <div><label>Location → field</label><input id="cg_field_location" placeholder="field14" /></div>
+      </div>
+      <label>Time → field</label><input id="cg_field_time" placeholder="field15" />
+    </div>
+
+    <div class="card" id="statusCard">
+      <h2>Live status <button class="infobtn" type="button" aria-label="info">i</button></h2>
+      <div class="cardinfo">
+        <p>What the app is doing right now, and — when it is doing nothing — <b>why</b>.</p>
+        <p>The four bars are the gates that multiply together to produce the score: <b>activity</b> (OVATION probability, boosted by solar wind and ground magnetometers), <b>darkness</b>, <b>clear sky</b> and <b>moonlight</b>. Any one of them at zero zeroes the result, which is the honest model. The lowest bar is the reason tonight is not working, and it is called out explicitly.</p>
+        <p><b>Band</b> shows which emission layer is visible: GREEN is the classic 557.7&nbsp;nm curtain at ~110&nbsp;km; RED is the 630&nbsp;nm top at ~230&nbsp;km, seen low on the northern horizon from far south of the oval. <b>Elev</b> is the apparent elevation of the target, which also drives PTZ tilt.</p>
+      </div>
+      <div class="status-line">
+        <span>State: <b id="st_status">—</b></span>
+        <span>Preset: <b id="st_preset">—</b></span>
+        <span>Bearing: <b id="st_bearing">—</b></span>
+        <span>Distance: <b id="st_dist">—</b></span>
+        <span>Elev: <b id="st_elev">—</b></span>
+        <span>Band: <b id="st_band">—</b></span>
+        <span>Prob: <b id="st_prob">—</b></span>
+      </div>
+      <p class="hint" id="st_summary" style="font-weight:600;margin:8px 0">—</p>
+      <div id="gates" style="margin:10px 0"></div>
+      <p class="hint">Kp now: <b id="st_kp">—</b> · peak 24 h: <b id="st_kppeak">—</b> · Bz: <b id="st_bz">—</b> · wind: <b id="st_wind">—</b></p>
+      <p class="hint">Last scan: <span id="st_last">—</span> · Next: <span id="st_next">—</span> · Scans: <span id="st_count">0</span> · Source: <b id="st_source">—</b></p>
+      <div style="display:flex;gap:8px;margin:10px 0">
+        <button class="btn sm ghost" id="refreshBtn" type="button">Scan now</button>
+        <button class="btn sm ghost" id="logBtn" type="button">Refresh log</button>
+      </div>
+      <pre id="log">—</pre>
+    </div>
+
+   </div>
+   <aside class="monitor" id="monitor"></aside>
+  </div>
+</div>
+
+<div class="bar">
+  <span class="msg" id="msg">Loading settings…</span>
+  <button class="btn ghost" id="exportBtn" type="button">⭳ Export</button>
+  <button class="btn ghost" id="importBtn" type="button">⭱ Import</button>
+  <input type="file" id="importFile" accept="application/json,.json" style="display:none" />
+  <button class="btn ghost" id="reloadBtn" type="button">Reload</button>
+  <button class="btn" id="saveBtn" type="button">Save & restart</button>
+</div>
+
+<script src="index.js?v=1.1.1"></script>
+</body>
+</html>
